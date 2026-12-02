@@ -12522,6 +12522,249 @@ async function testLabTurnaround({ patient }) {
   );
 }
 
+async function testLabOverview({ patient }) {
+  section("Lab overview (LAB-09)");
+
+  const server = { role: "service_role" };
+  const lab = await createLab({ status: "approved" });
+  const otherLab = await createLab({ status: "approved" });
+  async function staffOf(labUser, role) {
+    const user = await createUser("lab", { confirmed: false });
+    await rpc(labUser, "add_lab_staff", { p_user_id: user.id, p_role: role });
+    await rpc(server, "accept_lab_invite", { p_user_id: user.id });
+    return user;
+  }
+  const collector = await staffOf(lab, "collector");
+  const technician = await staffOf(lab, "technician");
+  const frontDesk = await staffOf(lab, "front_desk");
+
+  const selfId = (
+    await db.query(
+      `select id from public.care_recipients
+       where account_id = $1 and relation = 'self'`,
+      [patient.id],
+    )
+  ).rows[0].id;
+  const visit = async (
+    labUser,
+    {
+      collection = "lab",
+      status = "booked",
+      daysAhead = 0,
+      confirmed = true,
+    } = {},
+  ) =>
+    (
+      await db.query(
+        `insert into public.lab_bookings (
+           request_id, patient_id, care_recipient_id, lab_id, status, collection,
+           visit_date, slot_starts_at, slot_ends_at, lab_name, lab_address,
+           lab_phone, patient_name, care_recipient_name, care_recipient_relation,
+           street_address, area, city, contact_phone, subtotal, total, confirmed_at,
+           payment_method, payment_status, payment_due_at
+         ) values (
+           gen_random_uuid(), $1, $2, $3, $4, $5,
+           (now() at time zone 'Asia/Karachi')::date + $6::int,
+           case when $5 = 'home' then now() + make_interval(days => $6::int, hours => 1) end,
+           case when $5 = 'home' then now() + make_interval(days => $6::int, hours => 2) end,
+           'Sql Lab', 'Lahore', '+92 300 0000000', 'Sql Patient', 'Sql Patient',
+           'self',
+           case when $5 = 'home' then 'House 1' end,
+           case when $5 = 'home' then 'Model Town' end,
+           case when $5 = 'home' then 'Lahore' end,
+           case when $5 = 'home' then '+92 300 1234567' end,
+           1200, 1200, case when $7 then now() end,
+           case when $7 then 'cash' else 'online' end, 'unpaid',
+           case when $7 then null else now() + interval '15 minutes' end
+         ) returning id`,
+        [
+          patient.id,
+          selfId,
+          labUser.id,
+          status,
+          collection,
+          daysAhead,
+          confirmed,
+        ],
+      )
+    ).rows[0].id;
+  const move = (id, from, to, reason = null) =>
+    rpc(lab, "move_lab_booking", {
+      p_booking_id: id,
+      p_from_status: from,
+      p_to_status: to,
+      p_reason: reason,
+      p_note: null,
+    });
+
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Karachi",
+  }).format(new Date());
+  const overview = async (caller = lab, day = today) =>
+    rpc(caller, "get_lab_overview", { p_day: day });
+
+  refused(
+    "a patient can't read a lab's overview",
+    { ...(await overview(patient)), fn: "lab_caller" },
+    "not_lab",
+  );
+  refused(
+    "the overview needs a second factor",
+    await overview({ ...lab, aal: "aal1" }),
+    "second_factor_required",
+  );
+  refused("the overview needs a day", await overview(lab, null), "invalid_day");
+  const empty = (await overview()).data?.[0];
+  check(
+    "a new lab's overview is empty",
+    empty?.to_collect === 0 &&
+      empty?.in_lab === 0 &&
+      empty?.unassigned === 0 &&
+      empty?.to_sign === 0 &&
+      Array.isArray(empty?.day_counts) &&
+      empty.day_counts.length === 0,
+    JSON.stringify(empty),
+  );
+
+  await visit(lab);
+  const cancelled = await visit(lab);
+  succeeded(
+    "the lab cancels a visit",
+    await move(cancelled, "booked", "cancelled", "patient_request"),
+  );
+  await visit(lab, { collection: "home" });
+  const assignedHome = await visit(lab, { collection: "home" });
+  succeeded(
+    "the lab sends the collector on a home visit",
+    await rpc(lab, "assign_lab_collector", {
+      p_booking_id: assignedHome,
+      p_collector_id: collector.id,
+    }),
+  );
+  await visit(lab, { collection: "home", daysAhead: 1 });
+  // Held while the patient pays online.
+  await visit(lab, { status: "awaiting_payment", confirmed: false });
+  const inLab = await visit(lab, { status: "sample_collected", daysAhead: -1 });
+  const redo = await visit(lab, { status: "sample_collected", daysAhead: -1 });
+  succeeded(
+    "the lab asks for a new sample",
+    await move(
+      redo,
+      "sample_collected",
+      "recollection_needed",
+      "sample_clotted",
+    ),
+  );
+  await visit(otherLab);
+  await visit(otherLab, { status: "processing" });
+
+  const count = (row, collection, status) =>
+    row?.day_counts?.find(
+      (entry) => entry.collection === collection && entry.status === status,
+    )?.count ?? 0;
+  const all = (await overview()).data?.[0];
+  check(
+    "the day counts each kind of visit by status",
+    count(all, "lab", "booked") === 1 &&
+      count(all, "lab", "cancelled") === 1 &&
+      count(all, "home", "booked") === 2,
+    JSON.stringify(all?.day_counts),
+  );
+  check(
+    "a booking held for payment isn't counted",
+    all?.day_counts?.reduce((sum, entry) => sum + entry.count, 0) === 4,
+  );
+  check(
+    "open lists count every day, and only this lab",
+    all?.to_collect === 5 &&
+      all?.recollection_needed === 1 &&
+      all?.in_lab === 1,
+    JSON.stringify(all),
+  );
+  check(
+    "home visits today with nobody sent are counted",
+    all?.unassigned === 1,
+  );
+
+  const mine = (await overview(collector)).data?.[0];
+  check(
+    "a collector counts lab visits and only their own home visits",
+    count(mine, "lab", "booked") === 1 &&
+      count(mine, "home", "booked") === 1 &&
+      mine?.to_collect === 3,
+    JSON.stringify(mine),
+  );
+  check(
+    "a collector doesn't see assignments, reports or overdue samples",
+    mine?.unassigned === null &&
+      mine?.to_sign === null &&
+      mine?.overdue === null,
+  );
+  check("nothing is overdue yet", all?.overdue === 0);
+  await db.query(
+    `update public.lab_bookings
+     set turnaround_started_at = now() - interval '30 hours',
+         report_due_at = now() - interval '6 hours'
+     where id = $1`,
+    [inLab],
+  );
+  check(
+    "a sample past its promised time counts as overdue",
+    (await overview()).data?.[0]?.overdue === 1,
+  );
+  check(
+    "the front desk sees what's unassigned",
+    (await overview(frontDesk)).data?.[0]?.unassigned === 1,
+  );
+  check(
+    "a technician sees reports but not assignments",
+    (await overview(technician)).data?.[0]?.unassigned === null &&
+      (await overview(technician)).data?.[0]?.to_sign === 0,
+  );
+  check(
+    "another day counts that day's visits",
+    count(
+      (
+        await overview(
+          lab,
+          new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10),
+        )
+      ).data?.[0],
+      "home",
+      "booked",
+    ) === 1,
+  );
+
+  succeeded(
+    "the lab starts processing",
+    await move(inLab, "sample_collected", "processing"),
+  );
+  const path = `${lab.id}/${inLab}/${randomUUID()}.pdf`;
+  await rpc(server, "mark_upload_checked", {
+    p_bucket: "lab-reports",
+    p_path: path,
+    p_owner_id: lab.id,
+  });
+  succeeded(
+    "a technician uploads a report",
+    await rpc(technician, "publish_lab_report", {
+      p_booking_id: inLab,
+      p_path: path,
+    }),
+  );
+  const waiting = (await overview()).data?.[0];
+  check(
+    "a report waiting for sign-off is counted, with when it came",
+    waiting?.to_sign === 1 && waiting?.oldest_to_sign_at !== null,
+    JSON.stringify(waiting),
+  );
+  check(
+    "another lab's overview stays its own",
+    (await overview(otherLab)).data?.[0]?.to_sign === 0 &&
+      (await overview(otherLab)).data?.[0]?.in_lab === 1,
+  );
+}
+
 async function testEveryRefusalIsTested() {
   section("Every refusal has a test (QA-02)");
 
@@ -12600,6 +12843,7 @@ try {
   await testLabReportCorrections(await freshPatients());
   await testLabCollectorDay(await freshPatients());
   await testLabTurnaround(await freshPatients());
+  await testLabOverview(await freshPatients());
   await testConsents();
   await testUpgrade();
   await testReminderUpgrade();

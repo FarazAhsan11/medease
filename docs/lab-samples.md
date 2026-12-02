@@ -73,3 +73,26 @@ Each test in a lab's catalog already carries the hours the lab promises (LAB-02)
 - ISO 15189:2022, Medical laboratories, turnaround times per examination and their review (summary in INAB's notification on TATs): https://www.inab.ie/inab-documents/notifications/notification-on-turnaround-times-tats.pdf
 - Hawkins, Laboratory turnaround time (Clin Biochem Rev, 2007): https://pmc.ncbi.nlm.nih.gov/articles/PMC2282400
 - Turnaround time definitions vary; report the start and stop points used (BMC Med Inform Decis Mak, 2011): https://bmcmedinformdecismak.biomedcentral.com/articles/10.1186/1472-6947-11-34
+
+# Overview (LAB-09)
+
+The lab's home page, `/lab`, shows real counts instead of sample data: today's visits, the open lists, samples past their promised time and reports waiting for sign-off. Every member of the lab sees it, scoped to what their role can see.
+
+## Choices
+
+- **One call.** `get_lab_overview(p_day)` returns every count in one row, so the page makes one round trip. Overdue samples are counted the way `get_lab_turnaround` counts them, on `lab_bookings_report_due_idx`, without its 30-day record, which the overview doesn't show; only members who see every booking get the figure. The app sends today's date in the lab's timezone, like `get_lab_cash_summary`.
+- **Same scope as the lists.** Counts follow the lab's booking policy: only confirmed bookings (a booking held for online payment isn't the lab's yet), and collectors count lab visits plus only the home visits given to them. Home visits with no collector are counted only for those who assign (`bookings.assign`); reports waiting for sign-off only for those who read reports (`reports.view`). The function returns null for a figure the caller can't see, and the page leaves it out.
+- **Indexed.** The day's counts use `lab_bookings_lab_day_idx`. The open lists (to collect, in the lab) count across all days, so a new partial index `lab_bookings_open_idx (lab_id, status)` on the open statuses keeps them off the lab's history. Reports waiting use `lab_reports_to_sign_idx`. The shared `visible` CTE is `not materialized`, so each count keeps its own filter and index.
+- **What to act on.** A "Needs attention" list links each item to the list where it's done: samples past the promised report time (LAB-19), bookings waiting for a new sample, today's home visits with no collector, and reports waiting for sign-off (shown to those who can sign). Turnaround against a promised time and the age of what waits for verification are what lab quality dashboards track (sources below).
+- **No sample figures left.** The "Most booked this month" card was sample data and isn't in LAB-09, so it went with the rest. The profile page keeps its sample data until LAB-14.
+
+## Code
+
+- `supabase/migrations/20261202120000_lab_overview.sql`: `get_lab_overview`, `lab_bookings_open_idx`.
+- `src/features/lab-dashboard/data/lab-overview.ts` (loader), `lib/lab-overview.ts` (day summary, stats, attention items), `components/today-visits-card.tsx`, `day-visits-group.tsx`, `needs-attention-card.tsx`.
+- Tests: "Lab overview (LAB-09)" in `scripts/test-sql.mjs`.
+
+## Sources
+
+- NHS England, Pathology quality assurance dashboard (turnaround against target, every test that misses it): https://www.england.nhs.uk/wp-content/uploads/2020/08/Pathology_quality_assurance_dashboard_PQAD.pdf
+- Mayo Clinic Laboratories, activity metrics dashboard (turnaround, cancelled and lost specimens): https://news.mayocliniclabs.com/2022/05/13/the-activity-metric-dashboard-is-live/
