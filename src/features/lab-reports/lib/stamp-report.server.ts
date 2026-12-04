@@ -1,19 +1,36 @@
 import "server-only";
 
 import {
+  closePath,
   degrees,
+  fill,
+  lineTo,
+  moveTo,
   PDFDocument,
+  PDFOperator,
+  PDFOperatorNames,
+  popGraphicsState,
+  pushGraphicsState,
   rgb,
+  rotateDegrees,
+  scale,
+  setFillingRgbColor,
   StandardFonts,
+  translate,
   type PDFFont,
   type PDFPage,
 } from "pdf-lib";
 
 import { signerLine, type LabSigner } from "@/features/lab-staff/lib/lab-staff";
+import {
+  formatVerificationCode,
+  verifyRoutes,
+} from "@/features/verification/lib/verification-code";
 
 // The sign-off stamp (LAB-17): lines under every page, in a strip added below
 // the lab's own content, so nothing the lab printed is covered or moved. A
-// correction (LAB-18) adds what it replaces and why. Design:
+// correction (LAB-18) adds what it replaces and why; the verification code
+// (LAB-12) goes on every page, its QR code on the first. Design:
 // docs/lab-reports.md ("The stamp").
 
 // The strip's padding: with two 7pt lines it's 26pt tall.
@@ -52,11 +69,16 @@ export type StampCorrection = {
   replacesReleasedAt: string;
 };
 
+// Where and how to check the report (LAB-12): the site's host and the
+// report's code, as printed beside the QR code.
+export type StampVerification = { host: string; code: string };
+
 export function stampLines(
   signer: LabSigner,
   at: Date,
   timeZone: string,
-  correction?: StampCorrection | null,
+  correction: StampCorrection | null,
+  verification: StampVerification,
 ) {
   return [
     ...(correction
@@ -67,6 +89,7 @@ export function stampLines(
       : []),
     `Reviewed and signed off by ${signerLine(signer)}`,
     `Released electronically in MedEase on ${signedAt(at, timeZone)}`,
+    `To check this report is genuine and current, visit ${verification.host}${verifyRoutes.home} and enter ${formatVerificationCode(verification.code)}`,
   ].map(printable);
 }
 
@@ -116,18 +139,71 @@ function shorten(font: PDFFont, line: string, width: number) {
   return { line: `${short}...`, size: MIN_SIZE };
 }
 
+// The QR code's side, quiet zone included: about 23 mm, above the 2 cm sources
+// give for reliable phone scanning of a printed code.
+const QR_SIDE = 64;
+const QR_GAP = 6;
+// Below this much room for text beside it, a page gets the lines only.
+const MIN_TEXT_WIDTH = 220;
+
+// A QR code as bwip-js draws it (qrCodePath): an even-odd SVG path of M, L and
+// Z commands in a square of `size` units, quiet zone included.
+export type StampQr = { path: string; size: number };
+
+// The SVG path as PDF path operators, y flipped by the caller's transform.
+function qrOperators(qr: StampQr) {
+  const tokens = qr.path.match(/[A-Za-z]|-?\d+(?:\.\d+)?/g) ?? [];
+  const ops = [];
+  for (let i = 0; i < tokens.length;) {
+    const command = tokens[i++];
+    if (command === "Z") {
+      ops.push(closePath());
+    } else if (command === "M" || command === "L") {
+      const x = Number(tokens[i++]);
+      const y = Number(tokens[i++]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        throw new Error("Unexpected QR path");
+      }
+      ops.push(command === "M" ? moveTo(x, y) : lineTo(x, y));
+    } else {
+      throw new Error("Unexpected QR path");
+    }
+  }
+  return ops;
+}
+
 // Grows the visible page by the strip on whichever edge is at the bottom as the
 // page is shown (pages can be rotated), and writes the lines there, reading
-// left to right.
-function stampPage(page: PDFPage, font: PDFFont, lines: string[]) {
+// left to right, with the QR code at the right end when there's room.
+function stampPage(
+  page: PDFPage,
+  font: PDFFont,
+  lines: string[],
+  qr: StampQr | null,
+) {
   const box = page.getCropBox();
   const angle = ((page.getRotation().angle % 360) + 360) % 360;
   const sideways = angle === 90 || angle === 270;
-  const width = (sideways ? box.height : box.width) - 2 * MARGIN;
+  const across = sideways ? box.height : box.width;
+  const withQr =
+    qr !== null && across - 2 * MARGIN - QR_SIDE - QR_GAP >= MIN_TEXT_WIDTH;
+  const width = across - 2 * MARGIN - (withQr ? QR_SIDE + QR_GAP : 0);
   const { x, y, width: w, height: h } = box;
   const fitted = lines.flatMap((line) => fit(font, line, width));
-  const strip =
+  const text =
     PADDING + fitted.reduce((total, { size }) => total + size + LINE_GAP, 0);
+  const strip = withQr ? Math.max(text, QR_SIDE + PADDING) : text;
+
+  // Where a point of the strip lands on the page: u runs along the text from
+  // the reader's left, v up from the strip's outer edge.
+  const toPage = (u: number, v: number) =>
+    angle === 90
+      ? { x: x + w + strip - v, y: y + u }
+      : angle === 180
+        ? { x: x + w - u, y: y + h + strip - v }
+        : angle === 270
+          ? { x: x - strip + v, y: y + h - u }
+          : { x: x + u, y: y - strip + v };
 
   const grown =
     angle === 90
@@ -156,19 +232,12 @@ function stampPage(page: PDFPage, font: PDFFont, lines: string[]) {
     set.call(page, grown.x, grown.y, grown.width, grown.height);
   }
 
-  // Baseline offsets from the strip's outer edge, last line nearest it.
-  let offset = 6;
+  // Baseline offsets from the strip's outer edge, last line nearest it, the
+  // block centred beside a QR code taller than it.
+  let offset = 6 + (strip - text) / 2;
   for (const { line, size } of [...fitted].reverse()) {
-    const at =
-      angle === 90
-        ? { x: x + w + strip - offset, y: y + MARGIN }
-        : angle === 180
-          ? { x: x + w - MARGIN, y: y + h + strip - offset }
-          : angle === 270
-            ? { x: x - strip + offset, y: y + h - MARGIN }
-            : { x: x + MARGIN, y: y - strip + offset };
     page.drawText(line, {
-      ...at,
+      ...toPage(MARGIN, offset),
       size,
       font,
       color: rgb(0.2, 0.2, 0.2),
@@ -176,13 +245,40 @@ function stampPage(page: PDFPage, font: PDFFont, lines: string[]) {
     });
     offset += size + LINE_GAP;
   }
+
+  if (withQr) {
+    // Top-left corner, then the code's own units with y running down, on a
+    // white square so a tinted page can't spoil the quiet zone.
+    const corner = toPage(across - MARGIN - QR_SIDE, (strip + QR_SIDE) / 2);
+    const scaled = QR_SIDE / qr.size;
+    page.pushOperators(
+      pushGraphicsState(),
+      translate(corner.x, corner.y),
+      rotateDegrees(angle),
+      scale(scaled, -scaled),
+      setFillingRgbColor(1, 1, 1),
+      moveTo(0, 0),
+      lineTo(qr.size, 0),
+      lineTo(qr.size, qr.size),
+      lineTo(0, qr.size),
+      closePath(),
+      fill(),
+      setFillingRgbColor(0, 0, 0),
+      ...qrOperators(qr),
+      PDFOperator.of(PDFOperatorNames.FillEvenOdd),
+      popGraphicsState(),
+    );
+  }
 }
 
 // Returns a new PDF with the stamp on every page. A locked or broken file
 // can't be stamped: the signer sends it back for a new copy.
+// The QR code goes on the first page only, where a reader looks first; the
+// lines, the code among them, go on every page.
 export async function stampSignOff(
   file: Uint8Array,
   lines: string[],
+  qr: StampQr | null = null,
 ): Promise<Uint8Array> {
   let pdf: PDFDocument;
   try {
@@ -194,6 +290,8 @@ export async function stampSignOff(
   if (pages.length === 0) throw new UnstampableReportError();
 
   const font = await pdf.embedFont(StandardFonts.Helvetica);
-  for (const page of pages) stampPage(page, font, lines);
+  pages.forEach((page, index) =>
+    stampPage(page, font, lines, index === 0 ? qr : null),
+  );
   return pdf.save();
 }

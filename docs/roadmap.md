@@ -180,6 +180,8 @@ Doctors write, edit (as a new version) and cancel prescriptions for an appointme
 
 Verification codes and medical certificates (RX-03, RX-05, built 2026-12-04, migration `20261204120000_document_verification.sql` applied): every prescription version and certificate carries a 12-character code and a QR to the public, rate-limited `/verify/<code>` page (initials only, noindex, no referrer). Doctors issue and cancel sick-leave or fitness certificates from the appointment; patients see them under Prescriptions. Tested end to end with throwaway accounts. Privacy Policy raised to 1.4, so everyone accepts it again.
 
+Lab report verification (LAB-12, built 2026-12-04, migration `20261205120000_lab_report_verification.sql` applied): each lab report version has its own code, stamped at sign-off on every page with a QR on the first, and `/verify` answers for released reports (current or corrected, lab, signer, initials, test names; never results). Privacy Policy wording extended while still at 1.4, which isn't deployed yet. Design in `docs/lab-reports.md`.
+
 ### 1b. Medicine reminders by email (live, 2026-11-02; awaiting a first real reminder)
 
 Remind patients at the times they choose (morning, afternoon, night), using the prescription data from item 1.

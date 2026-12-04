@@ -1,4 +1,4 @@
-# Lab reports: sign-off, release and corrections (LAB-17, LAB-18)
+# Lab reports: sign-off, release, corrections and verification (LAB-17, LAB-18, LAB-12)
 
 Uploading, storing and opening reports is LAB-05 ([lab-booking.md](./lab-booking.md), "Reports"). This adds the step between upload and patient: a report reaches the patient, and the ordering doctor, only after someone the lab has authorised reviews it and signs it off, and their name and qualification are printed on the report.
 
@@ -66,6 +66,17 @@ This is a visible statement, not a cryptographic signature. A PAdES digital sign
 - Writes only through `publish_lab_report`, `sign_off_lab_report`, `return_lab_report`, `announce_lab_report` and `save_lab_signer`, each starting with `private.lab_caller` and requiring a second factor. Tests in `scripts/test-sql.mjs` (`testLabReportSignOff`).
 - Migration: `supabase/migrations/20261115150000_lab_report_sign_off.sql`.
 
+## Verification code (LAB-12)
+
+Like prescriptions (RX-03, `docs/prescriptions.md`), every lab report version carries a code that anyone holding the paper (another doctor, an employer, an embassy) checks at `/verify`.
+
+- **Code:** `lab_reports.verification_code`, the same 12-character Crockford code as prescriptions (`private.new_verification_code()` as the column default, unique index). Every row gets one when it's uploaded, so the signer's server can stamp it; reports from before were backfilled, though their files don't print it. A correction is its own row, so it has its own code.
+- **Answers only once released:** `verify_document` looks up prescriptions, then certificates, then lab reports with `released_at` set. A pending or returned upload was never given to anyone, so its code isn't found.
+- **What the page shows:** current, or replaced by a correction (ask for the latest); "a correction" when it is one; release date in the booking's time zone; lab name; who signed it off (name and qualification, absent for reports from before LAB-17); patient initials; the names of the tests or packages booked. Never a result, the full name, the file or the correction reason. The lab's name is its current one, read live, so a lab that renames shows the new name; a report whose lab or patient account was deleted is no longer found (the page says it may be no longer on record).
+- **On the PDF:** a line on every page ("To check this report is genuine and current, visit <host>/verify and enter XXXX-XXXX-XXXX") and a QR code at the right of the strip on the first page only, where a reader looks first, so later pages don't grow by a QR's height. The QR is 64pt square including its 4-module quiet zone (about 23 mm, above the 2 cm sources give for reliable phone scans), on a white square so a tinted page can't spoil the quiet zone. A page with less than 220pt left for text beside it gets the lines only. The QR is drawn from `bwip-js`'s even-odd SVG path (`qrCodePath` in `src/lib/qr-code.server.ts`) as PDF path operators with `f*`, because pdf-lib's `drawSvgPath` fills nonzero and would fill the QR's holes. Checked by rendering stamped files at all four rotations with pdf.js and decoding the QR with jsQR.
+- **Who reads the code:** it joins the `lab_reports` column grant: the signer's session reads it to stamp, and the patient may read the code printed on their own report.
+- Migration: `supabase/migrations/20261205120000_lab_report_verification.sql`; tests in `scripts/test-sql.mjs` (`testLabReportVerification`).
+
 ## Limits
 
 Signing off and sending back count with the 600 status moves an hour per account (`rateLimits.labBookingMoveUser`); the admin's details edits with `labStaffUser`.
@@ -84,3 +95,5 @@ Signing off and sending back count with the 600 status moves an hour per account
 - College of American Pathologists, Remote Sign-Out FAQs (electronic signature applied in the LIS by the authorised pathologist): https://documents.cap.org/documents/Remote-Sign-Out-FAQs.pdf
 - ISO 15189:2022 (FDIS text), clause 7.4.1.8, amendments to reported results, and 8.4.2, amendment of records: https://nata.com.au/files/2022/09/ISO_FDIS_15189_E.pdf
 - pdf-lib, page boxes and `drawText` with rotation: https://pdf-lib.js.org/docs/api/classes/pdfpage
+- pdf-lib, `drawSvgPath` (fills with the nonzero rule) and low-level `pushOperators`: https://github.com/hopding/pdf-lib (README, "Draw SVG Paths")
+- QR minimum printed size for phone scanning, about 2 x 2 cm: https://bitly.com/blog/minimum-size-for-qr-code/ and https://qr.deloitte.com/help/en/article/what-is-the-minimum-size-of-a-qr-code

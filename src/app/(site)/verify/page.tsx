@@ -9,9 +9,9 @@ import {
 } from "@/features/verification/lib/verification-code";
 
 export const metadata: Metadata = {
-  title: "Check a prescription or certificate",
+  title: "Check a prescription, certificate or lab report",
   description:
-    "Check that a prescription or medical certificate issued through MedEase is genuine and still valid.",
+    "Check that a prescription, medical certificate or lab report issued through MedEase is genuine and still valid.",
 };
 
 export default async function VerifyPage({
@@ -26,12 +26,13 @@ export default async function VerifyPage({
     <div className="mx-auto grid w-full max-w-lg gap-6 px-4 py-12 sm:py-16">
       <div className="grid gap-2">
         <h1 className="text-2xl font-semibold">
-          Check a prescription or certificate
+          Check a prescription, certificate or lab report
         </h1>
         <p className="text-sm text-muted-foreground">
-          Pharmacies and employers can check that a prescription or medical
-          certificate from a MedEase doctor is genuine and hasn&apos;t been
-          cancelled. Scan the QR code on it, or type its code.
+          Pharmacies, employers and doctors can check that a prescription or
+          medical certificate from a MedEase doctor, or a lab report released
+          through MedEase, is genuine and still current. Scan the QR code on it,
+          or type its code.
         </p>
       </div>
       <PanelCard title="Enter the code">

@@ -115,7 +115,7 @@ export const rateLimits = {
     limit: 60,
     windowSeconds: ONE_HOUR,
   },
-  // Checking a printed prescription or certificate code: a pharmacy counter
+  // Checking a printed prescription, certificate or lab report code: a pharmacy counter
   // checks many in a day; a script guessing codes gets nowhere.
   verifyIp: { name: "verify-ip", limit: 120, windowSeconds: ONE_HOUR },
   // A doctor issuing or cancelling medical certificates (RX-05).

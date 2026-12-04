@@ -5,14 +5,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { DetailList } from "@/components/shared/detail-list";
-import {
-  certificateKindLabels,
-  describeCertificatePeriod,
-} from "@/features/certificates/lib/certificates";
-import { medicineFormLabels } from "@/features/prescriptions/lib/prescriptions";
+import { DoctorDocumentDetails } from "@/features/verification/components/doctor-document-details";
+import { LabReportDetails } from "@/features/verification/components/lab-report-details";
 import type { VerifiedDocument } from "@/features/verification/lib/verification";
-import { formatDate, formatDateKey } from "@/lib/datetime";
+import { formatDate } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 
 type Verdict = {
@@ -22,9 +18,33 @@ type Verdict = {
   className: string;
 };
 
+const nouns: Record<VerifiedDocument["kind"], string> = {
+  prescription: "prescription",
+  certificate: "medical certificate",
+  lab_report: "lab report",
+};
+
 function verdictFor(document: VerifiedDocument): Verdict {
-  const noun =
-    document.kind === "prescription" ? "prescription" : "medical certificate";
+  const noun = nouns[document.kind];
+  if (document.kind === "lab_report") {
+    return document.status === "replaced"
+      ? {
+          icon: HistoryIcon,
+          title: "This lab report was corrected",
+          description:
+            "The lab released a corrected report that replaces this one. Ask the patient for the latest report.",
+          className: "bg-warning-soft text-warning",
+        }
+      : {
+          icon: CircleCheckIcon,
+          title: document.isCorrection
+            ? "Current lab report (a correction)"
+            : "Current lab report",
+          description:
+            "Released by the lab below and not replaced by a correction. Check the details match the paper.",
+          className: "bg-success-soft text-success",
+        };
+  }
   if (document.status === "cancelled") {
     return {
       icon: CircleXIcon,
@@ -51,7 +71,7 @@ function verdictFor(document: VerifiedDocument): Verdict {
   };
 }
 
-// The answer for a code that matched (RX-03, RX-05): the verdict first, then
+// The answer for a code that matched (RX-03, RX-05, LAB-12): the verdict first, then
 // only what's needed to match the paper.
 export function VerificationResult({
   document,
@@ -74,71 +94,10 @@ export function VerificationResult({
         </div>
       </div>
 
-      <DetailList
-        items={[
-          {
-            label: "Document",
-            value:
-              document.kind === "prescription"
-                ? "Prescription"
-                : `Medical certificate: ${certificateKindLabels[document.certificateKind]}`,
-          },
-          {
-            label: "Issued",
-            value: formatDate(document.issuedAt, document.timezone),
-          },
-          { label: "Doctor", value: document.doctorName },
-          { label: "Specialty", value: document.doctorSpecialization },
-          { label: "PMDC number", value: document.doctorLicense },
-          { label: "Patient initials", value: document.patientInitials },
-          ...(document.kind === "certificate"
-            ? [
-                {
-                  label: "Seen by the doctor",
-                  value: formatDateKey(document.assessedOn),
-                },
-                {
-                  label:
-                    document.certificateKind === "sick_leave"
-                      ? "Unfit for work or study"
-                      : "Fit to resume",
-                  value: describeCertificatePeriod({
-                    kind: document.certificateKind,
-                    startsOn: document.startsOn,
-                    endsOn: document.endsOn,
-                  }),
-                },
-              ]
-            : []),
-        ]}
-      />
-
-      {document.kind === "prescription" && (
-        <section className="grid gap-2">
-          <h2 className="text-sm font-semibold">
-            Medicines{" "}
-            <span className="font-normal text-muted-foreground">
-              ({document.medicines.length})
-            </span>
-          </h2>
-          <ol className="grid gap-1.5 text-sm">
-            {document.medicines.map((item, index) => (
-              <li key={index} className="flex gap-2">
-                <span className="w-5 shrink-0 text-muted-foreground">
-                  {index + 1}.
-                </span>
-                <span>
-                  <span className="font-medium">{item.medicine}</span>
-                  {item.strength && ` ${item.strength}`}
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · {medicineFormLabels[item.form]}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
+      {document.kind === "lab_report" ? (
+        <LabReportDetails document={document} />
+      ) : (
+        <DoctorDocumentDetails document={document} />
       )}
     </div>
   );

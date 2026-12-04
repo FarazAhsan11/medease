@@ -63,7 +63,7 @@ export default async function VerifyCodePage({
             <EmptyState
               icon={SearchXIcon}
               title="No document has this code"
-              description="Check the code against the paper. A prescription or certificate whose code isn't found here wasn't issued through MedEase."
+              description="Check the code against the paper. A prescription, certificate or lab report whose code isn't found here wasn't issued through MedEase, or is no longer on record."
             />
           )}
         </div>

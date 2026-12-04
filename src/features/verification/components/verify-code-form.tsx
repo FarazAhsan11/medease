@@ -44,7 +44,7 @@ export function VerifyCodeForm({ defaultValue, error }: VerifyCodeFormProps) {
         }
       >
         {error ??
-          "It's printed at the bottom of the prescription or certificate."}
+          "It's printed at the bottom of the prescription, certificate or lab report."}
       </p>
     </Form>
   );

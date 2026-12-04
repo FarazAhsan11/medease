@@ -12765,6 +12765,170 @@ async function testLabOverview({ patient }) {
   );
 }
 
+async function testLabReportVerification({ patient, secondPatient }) {
+  section("Verifying lab reports (LAB-12)");
+
+  const server = { role: "service_role" };
+  const idOf = (result) => result.data?.[0]?.[result.fn];
+  const answer = (result) => result.data?.[0]?.verify_document ?? null;
+  const verify = (caller, code) =>
+    rpc(caller, "verify_document", { p_code: code });
+  const lab = await createLab({ status: "approved" });
+  const testId = idOf(
+    await rpc(lab, "save_lab_test", {
+      p_test_type_id: "cbc",
+      p_price: 1000,
+      p_turnaround_hours: 24,
+      p_home_collection: false,
+      p_preparation: null,
+      p_listed: true,
+    }),
+  );
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Karachi",
+  }).format(new Date());
+  const bookingId = idOf(
+    await rpc(patient, "book_lab_test", {
+      p_request_id: randomUUID(),
+      p_lab_id: lab.id,
+      p_lab_test_ids: [testId],
+      p_package_ids: [],
+      p_collection: "lab",
+      p_visit_date: today,
+      p_slot_starts_at: null,
+      p_address_id: null,
+      p_care_recipient_id: null,
+      p_lab_order_id: null,
+    }),
+  );
+  for (const [from, to] of [
+    ["booked", "sample_collected"],
+    ["sample_collected", "processing"],
+  ]) {
+    await rpc(lab, "move_lab_booking", {
+      p_booking_id: bookingId,
+      p_from_status: from,
+      p_to_status: to,
+      p_reason: null,
+      p_note: null,
+    });
+  }
+  const checkedPath = async () => {
+    const path = `${lab.id}/${bookingId}/${randomUUID()}.pdf`;
+    await rpc(server, "mark_upload_checked", {
+      p_bucket: "lab-reports",
+      p_path: path,
+      p_owner_id: lab.id,
+    });
+    return path;
+  };
+  const codeOf = async (caller, id) =>
+    (
+      await as(
+        caller,
+        `select verification_code from public.lab_reports where id = $1`,
+        [id],
+      )
+    ).data?.[0]?.verification_code ?? null;
+
+  const firstId = idOf(
+    await rpc(lab, "publish_lab_report", {
+      p_booking_id: bookingId,
+      p_path: await checkedPath(),
+    }),
+  );
+  const firstCode = await codeOf(lab, firstId);
+  check(
+    "an uploaded report gets a 12-character code the lab can read to stamp",
+    /^[0-9A-HJKMNP-TV-Z]{12}$/.test(firstCode ?? ""),
+    firstCode,
+  );
+  check(
+    "a report waiting for sign-off isn't found",
+    answer(await verify(server, firstCode)) === null,
+  );
+
+  await signOffReport(lab, firstId);
+  denied("a guest can't call the check directly", await verify(null, firstCode));
+  denied("nor can the patient", await verify(patient, firstCode));
+
+  const found = answer(await verify(server, firstCode.toLowerCase()));
+  check(
+    "once released the server finds it as current",
+    found?.kind === "lab_report" &&
+      found?.status === "active" &&
+      found?.is_correction === false,
+    found,
+  );
+  check(
+    "with the lab, signer, initials and tests booked",
+    found?.lab_name === "Sql Lab" &&
+      found?.signer_name === "Dr Sql Signer" &&
+      /^[A-Z]\./.test(found?.patient_initials ?? "") &&
+      Array.isArray(found?.tests) &&
+      found.tests.length === 1 &&
+      typeof found?.issued_at === "string",
+    found,
+  );
+  check(
+    "and no result, file, name or reason",
+    !["storage_path", "correction_reason", "care_recipient_name", "patient_name"]
+      .some((key) => key in (found ?? {})),
+  );
+  check(
+    "the patient reads the code printed on their report",
+    (await codeOf(patient, firstId)) === firstCode,
+  );
+  check(
+    "another patient doesn't",
+    (await codeOf(secondPatient, firstId)) === null,
+  );
+
+  const correctionId = idOf(
+    await rpc(lab, "publish_lab_correction", {
+      p_booking_id: bookingId,
+      p_path: await checkedPath(),
+      p_reason: "Wrong units",
+      p_notify_signers: true,
+    }),
+  );
+  const correctionCode = await codeOf(lab, correctionId);
+  check(
+    "a correction gets its own code",
+    correctionCode && correctionCode !== firstCode,
+  );
+  check(
+    "the first report stays current while the correction waits",
+    answer(await verify(server, firstCode))?.status === "active",
+  );
+  await signOffReport(lab, correctionId);
+  check(
+    "after release the first report shows as replaced",
+    answer(await verify(server, firstCode))?.status === "replaced",
+  );
+  const corrected = answer(await verify(server, correctionCode));
+  check(
+    "and the correction as current, marked as a correction",
+    corrected?.status === "active" && corrected?.is_correction === true,
+    corrected,
+  );
+
+  const duplicate = await db
+    .query(
+      `update public.lab_reports set verification_code = $1 where id = $2`,
+      [firstCode, correctionId],
+    )
+    .then(
+      () => null,
+      (error) => error,
+    );
+  check(
+    "codes are unique",
+    duplicate?.constraint === "lab_reports_verification_code_key",
+    duplicate?.message,
+  );
+}
+
 async function testDocumentVerification({ patient, secondPatient }) {
   section("Verifying prescriptions (RX-03)");
 
@@ -13211,6 +13375,7 @@ try {
   await testLabTurnaround(await freshPatients());
   await testLabOverview(await freshPatients());
   await testDocumentVerification(await freshPatients());
+  await testLabReportVerification(await freshPatients());
   await testConsents();
   await testUpgrade();
   await testReminderUpgrade();
