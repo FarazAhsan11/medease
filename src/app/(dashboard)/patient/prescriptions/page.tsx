@@ -5,6 +5,8 @@ import Link from "next/link";
 import { DashboardPageHeader } from "@/components/shared/dashboard-page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { patientRoutes } from "@/config/routes";
+import { PatientCertificates } from "@/features/certificates/components/patient-certificates";
+import { listPatientCertificates } from "@/features/certificates/data/certificates";
 import { PatientPrescriptions } from "@/features/prescriptions/components/patient-prescriptions";
 import { listPatientPrescriptions } from "@/features/prescriptions/data/prescriptions";
 import { requireRole } from "@/lib/auth/session";
@@ -15,13 +17,16 @@ export const metadata: Metadata = {
 
 export default async function PatientPrescriptionsPage() {
   const user = await requireRole("patient");
-  const prescriptions = await listPatientPrescriptions(user.id);
+  const [prescriptions, certificates] = await Promise.all([
+    listPatientPrescriptions(user.id),
+    listPatientCertificates(user.id),
+  ]);
 
   return (
     <>
       <DashboardPageHeader
         title="Prescriptions"
-        description="Medicines from your doctors, how to take them, and for how long."
+        description="Medicines from your doctors, how to take them, and for how long, plus any medical certificates."
         actions={
           <Link
             href={patientRoutes.medicines}
@@ -36,6 +41,7 @@ export default async function PatientPrescriptionsPage() {
         }
       />
       <PatientPrescriptions prescriptions={prescriptions} />
+      <PatientCertificates certificates={certificates} />
     </>
   );
 }

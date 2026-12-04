@@ -115,6 +115,15 @@ export const rateLimits = {
     limit: 60,
     windowSeconds: ONE_HOUR,
   },
+  // Checking a printed prescription or certificate code: a pharmacy counter
+  // checks many in a day; a script guessing codes gets nowhere.
+  verifyIp: { name: "verify-ip", limit: 120, windowSeconds: ONE_HOUR },
+  // A doctor issuing or cancelling medical certificates (RX-05).
+  certificateUser: {
+    name: "certificate-user",
+    limit: 60,
+    windowSeconds: ONE_HOUR,
+  },
 } as const satisfies Record<string, RateLimit>;
 
 export const RATE_LIMITED_MESSAGE =

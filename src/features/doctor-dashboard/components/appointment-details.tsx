@@ -14,6 +14,7 @@ import {
 import { AppointmentNotesForm } from "@/features/doctor-dashboard/components/appointment-notes-form";
 import { AppointmentOutcomeButtons } from "@/features/doctor-dashboard/components/appointment-outcome-buttons";
 import { AppointmentPrescription } from "@/features/doctor-dashboard/components/appointment-prescription";
+import { AppointmentCertificateLink } from "@/features/certificates/components/appointment-certificate-link";
 import { bookedByLabel } from "@/features/family/lib/relations";
 import { DoctorLabOrder } from "@/features/lab-orders/components/doctor-lab-order";
 import type { LabOrder } from "@/features/lab-orders/lib/lab-orders";
@@ -165,6 +166,8 @@ export function AppointmentDetails({
 
       <DoctorLabOrder appointment={appointment} order={labOrder} />
 
+      <AppointmentCertificateLink appointment={appointment} />
+
       {needsOutcome(appointment) && (
         <div className="grid gap-2 border-t pt-5">
           <p className="text-xs text-muted-foreground">
@@ -174,8 +177,7 @@ export function AppointmentDetails({
             appointmentId={appointment.id}
             // Someone who was prescribed for attended.
             allowNoShow={
-              prescription?.status !== "active" &&
-              labOrder?.status !== "active"
+              prescription?.status !== "active" && labOrder?.status !== "active"
             }
           />
         </div>

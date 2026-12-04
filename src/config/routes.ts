@@ -56,6 +56,9 @@ export const patientRoutes = {
   prescriptions: "/patient/prescriptions",
   prescription: (prescriptionId: string) =>
     `/patient/prescriptions/${prescriptionId}`,
+  // Medical certificates (RX-05) are listed on the prescriptions page.
+  certificate: (certificateId: string) =>
+    `/patient/certificates/${certificateId}`,
   talkToAi: "/patient/talk-to-ai",
   records: "/patient/records",
   // Opens the file on a short-lived signed link.
@@ -105,6 +108,8 @@ export const doctorRoutes = {
     `/doctor/consultation/${appointmentId}`,
   prescription: (appointmentId: string) =>
     `/doctor/appointments/${appointmentId}/prescription`,
+  certificate: (appointmentId: string) =>
+    `/doctor/appointments/${appointmentId}/certificate`,
   labOrder: (appointmentId: string) =>
     `/doctor/appointments/${appointmentId}/lab-tests`,
   // Reports from tests this doctor ordered, across visits (PRC-11).

@@ -64,6 +64,30 @@ A medicine's course starts on the day the prescription was issued (clinic timezo
 
 Sent to the patient after the response (a failed email never undoes the action), with no medicine names: issued, updated, and cancelled (with the doctor's reason).
 
+## Verification codes (RX-03)
+
+Every prescription version gets its own code, printed under a QR code at the foot of the printout. Anyone holding the paper (a pharmacy, an employer) checks it at `/verify`, by scanning or typing the code.
+
+- **Code:** 12 characters of Crockford base32 (no I, L, O or U), 60 random bits from `gen_random_uuid()`, stored without dashes, shown as `XXXX-XXXX-XXXX`. Typing is forgiving: case, dashes and spaces don't matter, and I/L/O read as 1/1/0 (`private.normalize_verification_code`, `normalizeVerificationCode`). Column default `private.new_verification_code()`, unique index, existing rows backfilled.
+- **QR:** holds only the link `SITE_URL/verify/<code>`, made with `bwip-js` (already used for sample labels) at error correction M. No personal data goes in the QR; the answer always comes from the database, so a cancelled prescription shows as cancelled even on an old printout.
+- **What the page shows:** valid, replaced (ask for the latest) or cancelled; the issue date; the doctor's name, specialty and PMDC number; the patient's initials; the medicine names, strengths and forms. Never the full name, diagnosis, advice, dosing, remark or cancellation reason.
+- **Access:** `verify_document` is granted only to `service_role`. The page calls it with the secret key after `isIpRateLimited(rateLimits.verifyIp)` (120 an hour per address), so the limit can't be skipped through the API. Guessing is impractical anyway at 60 bits. The page is `noindex`, and `/verify/*` sends `Referrer-Policy: no-referrer` so the code never leaks to another site. Codes are checked against prescriptions, then certificates.
+
+## Medical certificates (RX-05)
+
+A doctor issues one per appointment: sick leave (unfit from a start day to an end day) or fitness to resume (from a day), with an optional remark of up to 300 characters. Code in `src/features/certificates/`, table and functions in `*_document_verification.sql`.
+
+- **Rules (`issue_medical_certificate`):** the caller is the appointment's doctor; the visit has started and isn't cancelled or a no-show (the visit is the assessment); same window as a prescription (up to 14 days after the start). Sick leave starts at most 3 days before the visit day and lasts at most 14 days; fitness starts between the visit day and 14 days after. Dates are days in the clinic's timezone. One active certificate per appointment; to change it, cancel it with a reason (`cancel_medical_certificate`) and issue a new one. Its code then shows as cancelled.
+- **Data:** `medical_certificates` is clinical: the second-factor restrictive policy and write trigger, the `care_recipient_id` + `patient_id` foreign key to `care_recipients`, snapshots of the doctor (name, specialty, PMDC number, clinic) and the person treated, `assessed_on` (the visit day), its own verification code. Patients and doctors only read; a family member with a certificate can't be removed; a visit with an active certificate can't be marked a no-show.
+- **Telling the patient:** an in-app notice on issue and on cancel, linking to `/patient/certificates/<id>`, and an audit entry. No email: the certificate itself is the thing to share.
+- **Screens:** the doctor opens "Medical certificate" from the appointment details (`/doctor/appointments/[id]/certificate`): issue, print or cancel, plus cancelled ones. The patient finds them under Prescriptions and opens a printable page.
+
+**Choices and sources**
+
+- Backdating only as far as an assessment supports, and short first certificates with a review for longer illness: [GOV.UK fit note guide](https://www.gov.uk/government/publications/fit-note-guidance-for-healthcare-professionals/annex-a-fit-note-detailed-guide-for-healthcare-professionals-completing-the-form), [GPnotebook on backdating](https://gpnotebook.com/pages/general-practice/backdated-sick-note-fit-note), [BMA on issuing fit notes](https://www.bma.org.uk/advice-and-support/gp-practices/gp-service-provision/issuing-fit-notes). We chose 3 days back and 14 days at most.
+- A certificate only after a consultation the doctor took part in: [DHA sick leave policy](https://dha.gov.ae/uploads/102024/Sick%20Leave%20policy-Final20241034414.pdf), [HPCSA guidance on medical certificates](https://www.hpcsa-blogs.co.za/hpcsa-guidance-on-medical-certificates/). We found no PMDC rule specific to certificates ([PM&DC ethics reforms](https://www.pmdc.pk/Documents/press/PM&DC%20REINFORCES%20ETHICS%20AND%20PATIENT%20SAFETY%20WITH%20LANDMARK%20REFORMS.pdf)), so the printout names the doctor's PMDC number and the visit date.
+- A QR that holds only a link, checked against the live record, one code per document: [VA on QR codes and privacy](https://www.va.gov/minneapolis-health-care/stories/qr-code-enhances-privacy-and-convenience-for-prescriptions/), [OneDoc on Swiss e-prescriptions](https://info.onedoc.ch/en/?p=14589), [QR Codes Unlimited on prescription codes](https://qrcodesunlimited.com/academy/qr-codes-for-medical-prescriptions-and-pharmacy-pickups).
+
 ## Not included (later)
 
 - Marking doses as taken (needs its own table; nothing is stored in the browser).

@@ -106,6 +106,8 @@ export type Prescription = {
   timezone: string;
   replacesId: string | null;
   issuedAt: string;
+  // Printed with a QR code; checked at /verify (RX-03).
+  verificationCode: string;
   cancelledAt: string | null;
   cancellationReason: string | null;
   items: PrescriptionItem[];
@@ -143,6 +145,7 @@ export type PrescriptionRow = {
   timezone: string;
   replaces_id: string | null;
   issued_at: string;
+  verification_code: string;
   cancelled_at: string | null;
   cancellation_reason: string | null;
   // Missing on rows returned by the write functions.
@@ -168,6 +171,7 @@ export function toPrescription(row: PrescriptionRow): Prescription {
     timezone: row.timezone,
     replacesId: row.replaces_id,
     issuedAt: row.issued_at,
+    verificationCode: row.verification_code,
     cancelledAt: row.cancelled_at,
     cancellationReason: row.cancellation_reason,
     items: [...(row.prescription_items ?? [])]

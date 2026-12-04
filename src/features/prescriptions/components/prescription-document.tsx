@@ -1,13 +1,13 @@
 import { CircleAlertIcon, HistoryIcon } from "lucide-react";
 import Link from "next/link";
 
-import { siteConfig } from "@/config/site";
 import { PrescriptionItemDetails } from "@/features/prescriptions/components/prescription-item-details";
 import { PrescriptionStatusBadge } from "@/features/prescriptions/components/prescription-status-badge";
 import {
   getDisplayStatus,
   type Prescription,
 } from "@/features/prescriptions/lib/prescriptions";
+import { DocumentVerification } from "@/features/verification/components/document-verification";
 import { formatDate, formatDateTime } from "@/lib/datetime";
 
 type PrescriptionDocumentProps = {
@@ -134,10 +134,10 @@ export function PrescriptionDocument({
           </section>
         )}
 
-        <footer className="border-t pt-4 text-xs text-muted-foreground">
-          Issued electronically through {siteConfig.name}. Reference{" "}
-          {prescription.id.slice(0, 8).toUpperCase()}.
-        </footer>
+        <DocumentVerification
+          code={prescription.verificationCode}
+          noun="prescription"
+        />
       </div>
     </article>
   );

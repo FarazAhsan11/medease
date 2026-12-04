@@ -38,6 +38,10 @@ const securityHeaders = [
   },
 ];
 
+// A verification code in the address is a key to a patient's document, so
+// these pages never send it on to another site.
+const verifyHeaders = [{ key: "Referrer-Policy", value: "no-referrer" }];
+
 // Calls are the only thing that needs the camera and microphone.
 const consultationPermissions = [
   {
@@ -59,6 +63,7 @@ const nextConfig: NextConfig = {
         source: "/doctor/consultation/:path*",
         headers: consultationPermissions,
       },
+      { source: "/verify/:path*", headers: verifyHeaders },
     ];
   },
 };

@@ -178,6 +178,8 @@ Every item follows the existing patterns: a migration in `supabase/migrations/`,
 
 Doctors write, edit (as a new version) and cancel prescriptions for an appointment from its start until 14 days after; patients see current medicines, today's doses and every prescription, printable, with email notices. Full design and rules in [prescriptions.md](./prescriptions.md). Needs the migration `20261020120000_prescriptions.sql` run on the database.
 
+Verification codes and medical certificates (RX-03, RX-05, built 2026-12-04, migration `20261204120000_document_verification.sql` applied): every prescription version and certificate carries a 12-character code and a QR to the public, rate-limited `/verify/<code>` page (initials only, noindex, no referrer). Doctors issue and cancel sick-leave or fitness certificates from the appointment; patients see them under Prescriptions. Tested end to end with throwaway accounts. Privacy Policy raised to 1.4, so everyone accepts it again.
+
 ### 1b. Medicine reminders by email (live, 2026-11-02; awaiting a first real reminder)
 
 Remind patients at the times they choose (morning, afternoon, night), using the prescription data from item 1.

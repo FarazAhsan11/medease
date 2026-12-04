@@ -12765,6 +12765,372 @@ async function testLabOverview({ patient }) {
   );
 }
 
+async function testDocumentVerification({ patient, secondPatient }) {
+  section("Verifying prescriptions (RX-03)");
+
+  const doctor = await createDoctor();
+  const otherDoctor = await createDoctor();
+  const verify = (caller, code) =>
+    rpc(caller, "verify_document", { p_code: code });
+  const answer = (result) => result.data?.[0]?.verify_document ?? null;
+  const service = { role: "service_role" };
+  const dashed = (code) => code.replace(/(.{4})(?=.)/g, "$1-");
+
+  const visit = await startedVisit(doctor, patient);
+  const first = issued(await issue(doctor, visit));
+  const firstCode = first?.verification_code;
+  check(
+    "a prescription gets a 12-character code",
+    /^[0-9A-HJKMNP-TV-Z]{12}$/.test(firstCode ?? ""),
+    firstCode,
+  );
+
+  denied("a guest can't call the check directly", await verify(null, firstCode));
+  denied(
+    "nor can a signed-in user",
+    await verify(secondPatient, firstCode),
+  );
+
+  const found = answer(await verify(service, dashed(firstCode).toLowerCase()));
+  check(
+    "the server finds it, dashed and in lower case",
+    found?.kind === "prescription" && found?.status === "active",
+  );
+  check(
+    "with the doctor, license, initials and medicines",
+    found?.doctor_license === TAG &&
+      found?.patient_initials === "S." &&
+      found?.medicines?.length === 1 &&
+      found.medicines[0].medicine === medicine().medicine,
+    JSON.stringify(found),
+  );
+  check(
+    "and nothing private",
+    !["diagnosis", "advice", "patient_name", "care_recipient_name", "cancellation_reason"].some(
+      (key) => key in (found ?? {}),
+    ) && !("dose" in (found?.medicines?.[0] ?? {})),
+  );
+  const misread = firstCode.replaceAll("1", "I").replaceAll("0", "O");
+  check(
+    "I, L and O read as 1, 1 and 0",
+    answer(await verify(service, misread))?.kind === "prescription",
+  );
+  check(
+    "a code that isn't one finds nothing",
+    answer(await verify(service, "not a code")) === null &&
+      answer(await verify(service, "ZZZZ-ZZZZ-ZZZZ")) === null &&
+      answer(await verify(service, null)) === null,
+  );
+
+  const second = issued(
+    await issue(doctor, visit, { p_replaces_id: first.id }),
+  );
+  check(
+    "a new version gets its own code",
+    second?.verification_code && second.verification_code !== firstCode,
+  );
+  check(
+    "and the old code shows it was replaced",
+    answer(await verify(service, firstCode))?.status === "replaced",
+  );
+  succeeded(
+    "the doctor cancels the new version",
+    await rpc(doctor, "cancel_prescription", {
+      p_prescription_id: second.id,
+      p_reason: "Wrong patient",
+    }),
+  );
+  check(
+    "and its code shows it was cancelled",
+    answer(await verify(service, second.verification_code))?.status ===
+      "cancelled",
+  );
+  denied(
+    "nobody changes a code directly",
+    await as(
+      doctor,
+      `update public.prescriptions set verification_code = 'AAAAAAAAAAAA' where id = $1`,
+      [first.id],
+    ),
+  );
+
+  section("Medical certificates (RX-05)");
+
+  const certVisit = await startedVisit(doctor, patient, {
+    from: -120,
+    to: -90,
+  });
+  const visitDay = (
+    await db.query(
+      `select (starts_at at time zone timezone)::date::text as day
+       from public.appointments where id = $1`,
+      [certVisit],
+    )
+  ).rows[0].day;
+  const addDays = (days) =>
+    new Date(Date.parse(visitDay) + days * DAY).toISOString().slice(0, 10);
+  const give = (caller, appointmentId, fields = {}) =>
+    rpc(caller, "issue_medical_certificate", {
+      p_appointment_id: appointmentId,
+      p_kind: "sick_leave",
+      p_starts_on: visitDay,
+      p_ends_on: addDays(2),
+      ...fields,
+    });
+  const certificatesOf = async (appointmentId) =>
+    (
+      await db.query(
+        `select *, starts_on::text as starts, ends_on::text as ends,
+           assessed_on::text as assessed
+         from public.medical_certificates where appointment_id = $1
+         order by issued_at`,
+        [appointmentId],
+      )
+    ).rows;
+  const kinds = async (userId) =>
+    (
+      await db.query(
+        `select kind, href from public.notifications
+         where user_id = $1 and kind like 'medical_certificate%' order by created_at, id`,
+        [userId],
+      )
+    ).rows;
+
+  denied("a guest can't issue one", await give(null, certVisit));
+  refused(
+    "a patient can't issue one",
+    await give(patient, certVisit),
+    "not_doctor",
+  );
+  refused(
+    "another doctor can't",
+    await give(otherDoctor, certVisit),
+    "appointment_not_found",
+  );
+  refused(
+    "a visit that hasn't started can't have one",
+    await give(doctor, await createAppointment(doctor, patient, { from: 600 })),
+    "certificate_not_started",
+  );
+  refused(
+    "a cancelled visit can't have one",
+    await give(
+      doctor,
+      await createAppointment(doctor, patient, {
+        from: -700,
+        to: -670,
+        status: "cancelled",
+      }),
+    ),
+    "appointment_cancelled",
+  );
+  refused(
+    "a no-show can't have one",
+    await give(
+      doctor,
+      await createAppointment(doctor, patient, {
+        from: -800,
+        to: -770,
+        status: "no_show",
+      }),
+    ),
+    "appointment_no_show",
+  );
+  refused(
+    "the window closes 14 days after the visit",
+    await give(
+      doctor,
+      await createAppointment(doctor, patient, {
+        from: -16 * 24 * 60,
+        to: -16 * 24 * 60 + 30,
+      }),
+    ),
+    "certificate_window_closed",
+  );
+
+  const invalid = {
+    "an unknown kind": { p_kind: "holiday" },
+    "sick leave with no end": { p_ends_on: null },
+    "sick leave starting more than 3 days before the visit": {
+      p_starts_on: addDays(-4),
+    },
+    "sick leave starting after the visit": { p_starts_on: addDays(1) },
+    "sick leave ending before it starts": { p_ends_on: addDays(-1) },
+    "sick leave longer than 14 days": { p_ends_on: addDays(14) },
+    "fitness before the visit": {
+      p_kind: "fitness",
+      p_starts_on: addDays(-1),
+      p_ends_on: null,
+    },
+    "fitness more than 14 days out": {
+      p_kind: "fitness",
+      p_starts_on: addDays(15),
+      p_ends_on: null,
+    },
+    "fitness with an end date": { p_kind: "fitness" },
+    "an overlong remark": { p_remark: "r".repeat(301) },
+  };
+  for (const [label, fields] of Object.entries(invalid)) {
+    refused(
+      `${label} is refused`,
+      await give(doctor, certVisit, fields),
+      "invalid_certificate",
+    );
+  }
+  check(
+    "nothing was saved by refusals",
+    (await certificatesOf(certVisit)).length === 0,
+  );
+
+  succeeded(
+    "the doctor issues 14 days of sick leave from 3 days before",
+    await give(doctor, certVisit, {
+      p_starts_on: addDays(-3),
+      p_ends_on: addDays(10),
+      p_remark: "  Rest at home.  ",
+    }),
+  );
+  const [certificate] = await certificatesOf(certVisit);
+  check(
+    "it names the visit day, the person and the doctor",
+    certificate?.assessed === visitDay &&
+      certificate?.starts === addDays(-3) &&
+      certificate?.ends === addDays(10) &&
+      certificate?.remark === "Rest at home." &&
+      certificate?.doctor_license === TAG &&
+      certificate?.care_recipient_relation === "self" &&
+      /^[0-9A-HJKMNP-TV-Z]{12}$/.test(certificate?.verification_code ?? ""),
+  );
+  refused(
+    "a second one waits until the first is cancelled",
+    await give(doctor, certVisit, {
+      p_kind: "fitness",
+      p_starts_on: addDays(11),
+      p_ends_on: null,
+    }),
+    "certificate_exists",
+  );
+  check(
+    "the patient is told, with a link to it",
+    (await kinds(patient.id))
+      .map((row) => `${row.kind} ${row.href}`)
+      .join() ===
+      `medical_certificate_issued /patient/certificates/${certificate.id}`,
+  );
+
+  const checked = answer(await verify(service, certificate.verification_code));
+  check(
+    "its code checks out, with the dates and no remark",
+    checked?.kind === "certificate" &&
+      checked?.status === "active" &&
+      checked?.certificate_kind === "sick_leave" &&
+      checked?.starts_on === addDays(-3) &&
+      checked?.ends_on === addDays(10) &&
+      checked?.assessed_on === visitDay &&
+      checked?.patient_initials === "S." &&
+      !("remark" in checked),
+    JSON.stringify(checked),
+  );
+
+  const outcome = (status) =>
+    rpc(doctor, "set_appointment_outcome", {
+      p_appointment_id: certVisit,
+      p_status: status,
+    });
+  refused(
+    "a visit with a certificate can't be a no-show",
+    await outcome("no_show"),
+    "has_certificate",
+  );
+
+  const cancelCertificate = (caller, id, reason = "Wrong dates") =>
+    rpc(caller, "cancel_medical_certificate", {
+      p_certificate_id: id,
+      p_reason: reason,
+    });
+  refused(
+    "another doctor can't cancel it",
+    await cancelCertificate(otherDoctor, certificate.id),
+    "certificate_not_found",
+  );
+  refused(
+    "a patient can't cancel it",
+    await cancelCertificate(patient, certificate.id),
+    "certificate_not_found",
+  );
+  refused(
+    "cancelling needs a reason",
+    await cancelCertificate(doctor, certificate.id, "   "),
+    "reason_required",
+  );
+  succeeded(
+    "the doctor cancels it",
+    await cancelCertificate(doctor, certificate.id),
+  );
+  refused(
+    "a cancelled one can't be cancelled again",
+    await cancelCertificate(doctor, certificate.id),
+    "certificate_not_active",
+  );
+  check(
+    "its code now shows it was cancelled",
+    answer(await verify(service, certificate.verification_code))?.status ===
+      "cancelled",
+  );
+  check(
+    "the patient is told",
+    (await kinds(patient.id)).map((row) => row.kind).join() ===
+      "medical_certificate_issued,medical_certificate_cancelled",
+  );
+  succeeded(
+    "then a fitness certificate can be issued",
+    await give(doctor, certVisit, {
+      p_kind: "fitness",
+      p_starts_on: addDays(14),
+      p_ends_on: null,
+    }),
+  );
+  const { rows: trail } = await db.query(
+    `select action, actor_id from public.audit_log
+     where target_type = 'medical_certificate' and target_id = $1 order by id`,
+    [certificate.id],
+  );
+  check(
+    "the audit log has the issue and the cancellation, by the doctor",
+    trail.map((row) => row.action).join() ===
+      "medical_certificate.issued,medical_certificate.cancelled" &&
+      trail.every((row) => row.actor_id === doctor.id),
+  );
+
+  const read = async (caller) =>
+    (await as(caller, `select id from public.medical_certificates`)).data
+      ?.length ?? 0;
+  check("the patient reads their certificates", (await read(patient)) === 2);
+  check("the doctor reads them", (await read(doctor)) === 2);
+  check("another patient reads nothing", (await read(secondPatient)) === 0);
+  check("another doctor reads nothing", (await read(otherDoctor)) === 0);
+  check(
+    "a doctor with only a password reads nothing",
+    (await read({ ...doctor, aal: "aal1" })) === 0,
+  );
+  refused(
+    "a doctor with only a password can't issue one",
+    {
+      ...(await give({ ...doctor, aal: "aal1" }, visit)),
+      fn: "require_second_factor",
+    },
+    "second_factor_required",
+  );
+  denied(
+    "nobody writes the table directly",
+    await as(
+      doctor,
+      `update public.medical_certificates set ends_on = null where appointment_id = $1`,
+      [certVisit],
+    ),
+  );
+}
+
 async function testEveryRefusalIsTested() {
   section("Every refusal has a test (QA-02)");
 
@@ -12844,6 +13210,7 @@ try {
   await testLabCollectorDay(await freshPatients());
   await testLabTurnaround(await freshPatients());
   await testLabOverview(await freshPatients());
+  await testDocumentVerification(await freshPatients());
   await testConsents();
   await testUpgrade();
   await testReminderUpgrade();
