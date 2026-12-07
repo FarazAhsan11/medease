@@ -583,10 +583,90 @@ async function testOutcome({ patient, secondPatient }) {
     "the outcome is saved",
     (await appointmentRow(visit)).status === "completed",
   );
-  refused(
-    "an outcome can't be set twice",
+  const firstMark = (await appointmentRow(visit)).outcome_set_at;
+  check("the time of the mark is kept", firstMark !== null);
+
+  section("Correcting an outcome (FIX-13)");
+
+  succeeded(
+    "setting the same outcome again changes nothing",
+    await setOutcome(doctor, visit, "completed"),
+  );
+  succeeded(
+    "within 24 hours the doctor changes it to a no-show",
     await setOutcome(doctor, visit, "no_show"),
+  );
+  const corrected = await appointmentRow(visit);
+  check(
+    "the change is saved and the 24 hours still run from the first mark",
+    corrected.status === "no_show" &&
+      corrected.outcome_set_at.getTime() === firstMark.getTime(),
+  );
+  succeeded(
+    "and back to completed",
+    await setOutcome(doctor, visit, "completed"),
+  );
+  refused(
+    "another doctor can't change it",
+    await setOutcome(otherDoctor, visit, "no_show"),
+    "appointment_not_found",
+  );
+  const outcomeAudits = (
+    await db.query(
+      `select action, details from public.audit_log
+       where target_id = $1 and action like 'appointment.outcome%' order by id`,
+      [visit],
+    )
+  ).rows;
+  check(
+    "every mark and change is logged, the repeat isn't",
+    outcomeAudits.map((row) => row.action).join() ===
+      "appointment.outcome_set,appointment.outcome_changed,appointment.outcome_changed" &&
+      outcomeAudits[1].details.from === "completed" &&
+      outcomeAudits[1].details.to === "no_show",
+    JSON.stringify(outcomeAudits),
+  );
+
+  await db.query(
+    `update public.appointments set outcome_set_at = now() - interval '25 hours'
+     where id = $1`,
+    [visit],
+  );
+  refused(
+    "after 24 hours the outcome is locked",
+    await setOutcome(doctor, visit, "no_show"),
+    "outcome_locked",
+  );
+
+  const cancelledVisit = await createAppointment(doctor, patient, {
+    from: -60,
+    status: "cancelled",
+  });
+  refused(
+    "a cancelled visit gets no outcome",
+    await setOutcome(doctor, cancelledVisit, "completed"),
     "not_open",
+  );
+
+  const summarised = await createAppointment(doctor, patient, {
+    from: -330,
+    to: -300,
+  });
+  succeeded(
+    "a visit with a summary is marked completed",
+    await setOutcome(doctor, summarised, "completed"),
+  );
+  succeeded(
+    "the summary is written",
+    await rpc(doctor, "save_visit_summary", {
+      p_appointment_id: summarised,
+      p_advice: "Rest",
+    }),
+  );
+  refused(
+    "a visit with a summary can't become a no-show",
+    await setOutcome(doctor, summarised, "no_show"),
+    "has_visit_summary",
   );
 
   const upcoming = await createAppointment(doctor, patient, { from: 120 });
@@ -1101,25 +1181,165 @@ async function testPrescriptions({ patient, secondPatient }) {
 
   section("Private notes (APT-03)");
 
-  const saveNote = (caller, appointmentId, doctorId) =>
-    as(
-      caller,
-      `insert into public.appointment_notes (appointment_id, doctor_id, notes)
-       values ($1, $2, 'private') on conflict (appointment_id) do update set notes = 'edited'`,
-      [appointmentId, doctorId],
-    );
+  const saveNote = (caller, appointmentId, notes) =>
+    rpc(caller, "save_appointment_notes", {
+      p_appointment_id: appointmentId,
+      p_notes: notes,
+    });
+  const addAddendum = (caller, appointmentId, body) =>
+    rpc(caller, "add_appointment_note_addendum", {
+      p_appointment_id: appointmentId,
+      p_body: body,
+    });
+  const entries = async (appointmentId) =>
+    (
+      await db.query(
+        `select kind, body from public.appointment_note_entries
+         where appointment_id = $1 order by created_at, id`,
+        [appointmentId],
+      )
+    ).rows;
+  const current = async (appointmentId) =>
+    (
+      await db.query(
+        `select notes, version_count from public.appointment_notes
+         where appointment_id = $1`,
+        [appointmentId],
+      )
+    ).rows[0];
 
   succeeded(
     "the doctor writes a note",
-    await saveNote(doctor, visit, doctor.id),
+    await saveNote(doctor, visit, "  private\r\n"),
   );
-  succeeded("and edits it", await saveNote(doctor, visit, doctor.id));
+  succeeded("and edits it", await saveNote(doctor, visit, "edited"));
+  succeeded(
+    "saving the same text again is quiet",
+    await saveNote(doctor, visit, "edited "),
+  );
   check(
-    "the patient can't read it",
-    seen(await as(patient, `select notes from public.appointment_notes`)) === 0,
+    "the note is current and each version is kept (FIX-14)",
+    (await current(visit))?.notes === "edited" &&
+      (await current(visit))?.version_count === 2 &&
+      (await entries(visit)).map((row) => row.body).join() ===
+        "private,edited",
   );
-  const stray = await saveNote(otherDoctor, visit, otherDoctor.id);
-  denied("another doctor can't attach a note to it", stray);
+  check(
+    "the patient can't read it or its history",
+    seen(await as(patient, `select notes from public.appointment_notes`)) ===
+      0 &&
+      seen(
+        await as(patient, `select body from public.appointment_note_entries`),
+      ) === 0,
+  );
+  check(
+    "the doctor reads the history",
+    seen(
+      await as(
+        doctor,
+        `select body from public.appointment_note_entries where appointment_id = '${visit}'`,
+      ),
+    ) === 2,
+  );
+  refused(
+    "another doctor can't attach a note to it",
+    await saveNote(otherDoctor, visit, "stray"),
+    "appointment_not_found",
+  );
+  refused(
+    "a patient can't write notes",
+    await saveNote(patient, visit, "stray"),
+    "not_doctor",
+  );
+  refused(
+    "a note over 5000 characters is refused",
+    await saveNote(doctor, visit, "x".repeat(5001)),
+    "invalid_notes",
+  );
+  denied(
+    "the doctor can't write the table directly",
+    await as(
+      doctor,
+      `update public.appointment_notes set notes = 'x' where appointment_id = $1`,
+      [visit],
+    ),
+  );
+  denied(
+    "or rewrite the history",
+    await as(
+      doctor,
+      `delete from public.appointment_note_entries where appointment_id = $1`,
+      [visit],
+    ),
+  );
+  refused(
+    "an addendum waits until the note locks",
+    await addAddendum(doctor, visit, "Later result"),
+    "notes_still_open",
+  );
+
+  const cancelledVisit = await createAppointment(doctor, patient, {
+    from: -60,
+    status: "cancelled",
+  });
+  refused(
+    "a cancelled visit takes no notes",
+    await saveNote(doctor, cancelledVisit, "x"),
+    "appointment_cancelled",
+  );
+
+  const lockedVisit = await createAppointment(doctor, patient, {
+    from: -15 * 24 * 60 - 437,
+    status: "completed",
+  });
+  refused(
+    "14 days after the visit the note is locked",
+    await saveNote(doctor, lockedVisit, "rewritten"),
+    "notes_locked",
+  );
+  succeeded(
+    "but an addendum can be added",
+    await addAddendum(doctor, lockedVisit, "  Result came back normal. "),
+  );
+  check(
+    "the addendum is kept as written, trimmed",
+    (await entries(lockedVisit)).map((row) => `${row.kind}:${row.body}`).join() ===
+      "addendum:Result came back normal.",
+  );
+  refused(
+    "an empty addendum is refused",
+    await addAddendum(doctor, lockedVisit, "   "),
+    "invalid_addendum",
+  );
+  refused(
+    "another doctor can't add one",
+    await addAddendum(otherDoctor, lockedVisit, "stray"),
+    "appointment_not_found",
+  );
+  refused(
+    "nor can a patient",
+    await addAddendum(patient, lockedVisit, "stray"),
+    "not_doctor",
+  );
+  const oldCancelled = await createAppointment(doctor, patient, {
+    from: -16 * 24 * 60 - 437,
+    status: "cancelled",
+  });
+  refused(
+    "a cancelled visit takes no addendum",
+    await addAddendum(doctor, oldCancelled, "x"),
+    "appointment_cancelled",
+  );
+  check(
+    "saves and addenda are logged",
+    (
+      await db.query(
+        `select count(*)::int as n from public.audit_log
+         where target_id = any($1) and action like 'appointment_note.%'`,
+        [[visit, lockedVisit]],
+      )
+    ).rows[0].n === 3,
+  );
 }
 
 async function testVisitSummaries({ patient, secondPatient }) {
@@ -6513,11 +6733,17 @@ async function testSecondFactor({ patient, secondPatient }) {
     "prescriptions",
     "prescription_items",
     "appointment_notes",
+    "appointment_note_entries",
   ];
 
   await db.query(
     `insert into public.appointment_notes (appointment_id, doctor_id, notes)
      values ($1, $2, 'private')`,
+    [visit, doctor.id],
+  );
+  await db.query(
+    `insert into public.appointment_note_entries (appointment_id, doctor_id, kind, body)
+     values ($1, $2, 'version', 'private')`,
     [visit, doctor.id],
   );
 
@@ -6568,11 +6794,10 @@ async function testSecondFactor({ patient, secondPatient }) {
   check("the schedule is untouched", (await hoursOf(doctor.id)).length === 7);
   blocked(
     "a password alone can't write a note",
-    await as(
-      passwordOnly,
-      `update public.appointment_notes set notes = 'x' where appointment_id = $1`,
-      [visit],
-    ),
+    await rpc(passwordOnly, "save_appointment_notes", {
+      p_appointment_id: visit,
+      p_notes: "x",
+    }),
   );
 
   const call = await createAppointment(doctor, patient, { from: 2, to: 32 });
@@ -13105,7 +13330,7 @@ async function testDocumentVerification({ patient, secondPatient }) {
     await give(
       doctor,
       await createAppointment(doctor, patient, {
-        from: -16 * 24 * 60,
+        from: -16 * 24 * 60 - 437,
         to: -16 * 24 * 60 + 30,
       }),
     ),

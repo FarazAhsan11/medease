@@ -7,6 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { AppointmentNote } from "@/features/appointments/lib/appointment-notes";
 import { AppointmentStatusBadge } from "@/features/appointments/components/appointment-status-badge";
 import { doctorRoutes } from "@/config/routes";
 import {
@@ -23,7 +24,7 @@ import { formatDate, formatTime } from "@/lib/datetime";
 
 type VisitsTableProps = {
   visits: Appointment[];
-  notes: Record<string, string>;
+  notes: Record<string, AppointmentNote>;
   previousVisits: Record<string, number>;
   prescriptions: Record<string, PrescriptionSummary>;
   summaries: Record<string, VisitSummary>;
@@ -93,7 +94,7 @@ export function VisitsTable({
                   )}
                   <AppointmentDetailsSheet
                     appointment={visit}
-                    notes={notes[visit.id] ?? ""}
+                    notes={notes[visit.id] ?? null}
                     previousVisits={previousVisits[visit.id] ?? 0}
                     prescription={prescriptions[visit.id] ?? null}
                     summary={summaries[visit.id] ?? null}

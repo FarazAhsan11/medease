@@ -10,7 +10,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 export const APPOINTMENT_COLUMNS =
-  "id, doctor_id, patient_id, care_recipient_id, care_recipient_name, care_recipient_relation, starts_at, ends_at, status, reason, doctor_name, doctor_specialization, consultation_fee, timezone, patient_name, patient_email, patient_phone, cancelled_by, cancellation_reason, call_started_at, call_ended_at, created_at";
+  "id, doctor_id, patient_id, care_recipient_id, care_recipient_name, care_recipient_relation, starts_at, ends_at, status, reason, doctor_name, doctor_specialization, consultation_fee, timezone, patient_name, patient_email, patient_phone, cancelled_by, cancellation_reason, call_started_at, call_ended_at, outcome_set_at, created_at";
 
 // Row level security already limits rows to the signed-in user; the explicit
 // filters keep queries on the right index.
@@ -83,18 +83,3 @@ export const getAppointment = cache(async (appointmentId: string) => {
   if (error) throw new Error(`appointments: ${error.message}`);
   return data ? toAppointment(data) : null;
 });
-
-// Private notes for a doctor's appointments, keyed by appointment id.
-export async function getAppointmentNotes(appointmentIds: string[]) {
-  if (appointmentIds.length === 0) return {};
-
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("appointment_notes")
-    .select("appointment_id, notes")
-    .in("appointment_id", appointmentIds)
-    .returns<{ appointment_id: string; notes: string }[]>();
-
-  if (error) throw new Error(`appointment_notes: ${error.message}`);
-  return Object.fromEntries(data.map((row) => [row.appointment_id, row.notes]));
-}

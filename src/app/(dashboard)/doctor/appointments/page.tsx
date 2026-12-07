@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 
 import { DashboardPageHeader } from "@/components/shared/dashboard-page-header";
-import {
-  getAppointmentNotes,
-  listDoctorAppointments,
-} from "@/features/appointments/data/appointments";
+import { getAppointmentNotes } from "@/features/appointments/data/appointment-notes";
+import { listDoctorAppointments } from "@/features/appointments/data/appointments";
 import { VisitsTabs } from "@/features/doctor-dashboard/components/visits-tabs";
 import { getMedicalProfiles } from "@/features/medical-profile/data/medical-profiles";
 import { getDoctorPrescriptionSummaries } from "@/features/prescriptions/data/prescriptions";

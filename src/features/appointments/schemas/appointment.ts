@@ -30,10 +30,28 @@ export const appointmentOutcomeSchema = z.object({
   outcome: z.enum(["completed", "no_show"]),
 });
 
+// Textareas send line breaks as CRLF; count each as one character, as the
+// browser does.
+const normaliseLineBreaks = (value: string) =>
+  value.replace(/\r\n?/g, "\n").trim();
+
 export const appointmentNotesSchema = z.object({
   appointmentId: z.uuid(),
   notes: z
     .string()
-    .max(5000, "Keep notes under 5,000 characters.")
-    .transform((value) => value.trim()),
+    .transform(normaliseLineBreaks)
+    .pipe(z.string().max(5000, "Keep notes under 5,000 characters.")),
+});
+
+export const noteAddendumSchema = z.object({
+  appointmentId: z.uuid(),
+  body: z
+    .string()
+    .transform(normaliseLineBreaks)
+    .pipe(
+      z
+        .string()
+        .min(1, "Write the addendum first.")
+        .max(2000, "Keep the addendum under 2,000 characters."),
+    ),
 });

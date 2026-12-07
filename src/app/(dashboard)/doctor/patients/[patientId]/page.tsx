@@ -39,7 +39,7 @@ export default async function DoctorPatientChartPage({
           <ChartVisitCard
             key={appointment.id}
             appointment={appointment}
-            notes={chart.notes[appointment.id] ?? ""}
+            notes={chart.notes[appointment.id] ?? null}
             previousVisits={chart.previousVisits[appointment.id] ?? 0}
             prescription={chart.prescriptions[appointment.id] ?? null}
             summary={chart.summaries[appointment.id] ?? null}

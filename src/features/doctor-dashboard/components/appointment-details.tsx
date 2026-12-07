@@ -3,16 +3,19 @@ import { MailIcon, PhoneIcon } from "lucide-react";
 import { DetailList } from "@/components/shared/detail-list";
 import { doctorRoutes } from "@/config/routes";
 import { UserAvatar } from "@/components/shared/user-avatar";
+import type { AppointmentNote } from "@/features/appointments/lib/appointment-notes";
 import { AppointmentStatusBadge } from "@/features/appointments/components/appointment-status-badge";
 import { CancelAppointmentDialog } from "@/features/appointments/components/cancel-appointment-dialog";
 import {
+  canChangeOutcome,
   isActive,
   isUpcoming,
   needsOutcome,
   type Appointment,
 } from "@/features/appointments/lib/appointments";
-import { AppointmentNotesForm } from "@/features/doctor-dashboard/components/appointment-notes-form";
+import { AppointmentNotes } from "@/features/doctor-dashboard/components/appointment-notes";
 import { AppointmentOutcomeButtons } from "@/features/doctor-dashboard/components/appointment-outcome-buttons";
+import { AppointmentOutcomeChange } from "@/features/doctor-dashboard/components/appointment-outcome-change";
 import { AppointmentPrescription } from "@/features/doctor-dashboard/components/appointment-prescription";
 import { AppointmentCertificateLink } from "@/features/certificates/components/appointment-certificate-link";
 import { bookedByLabel } from "@/features/family/lib/relations";
@@ -46,7 +49,7 @@ function describeCall(appointment: Appointment) {
 
 type AppointmentDetailsProps = {
   appointment: Appointment;
-  notes: string;
+  notes: AppointmentNote | null;
   // Completed visits with this patient, this one excluded.
   previousVisits: number;
   prescription: PrescriptionSummary | null;
@@ -68,6 +71,11 @@ export function AppointmentDetails({
   const { timezone } = appointment;
   const call = describeCall(appointment);
   const bookedBy = bookedByLabel(appointment);
+  // Someone who was prescribed for, sent for tests or given a summary attended.
+  const allowNoShow =
+    prescription?.status !== "active" &&
+    labOrder?.status !== "active" &&
+    !summary;
 
   return (
     <div className="space-y-5">
@@ -153,7 +161,7 @@ export function AppointmentDetails({
 
       {appointment.status !== "cancelled" && (
         <div className="border-t pt-5">
-          <AppointmentNotesForm appointmentId={appointment.id} notes={notes} />
+          <AppointmentNotes appointment={appointment} note={notes} />
         </div>
       )}
 
@@ -175,11 +183,14 @@ export function AppointmentDetails({
           </p>
           <AppointmentOutcomeButtons
             appointmentId={appointment.id}
-            // Someone who was prescribed for attended.
-            allowNoShow={
-              prescription?.status !== "active" && labOrder?.status !== "active"
-            }
+            allowNoShow={allowNoShow}
           />
+        </div>
+      )}
+
+      {canChangeOutcome(appointment, allowNoShow) && (
+        <div className="border-t pt-5">
+          <AppointmentOutcomeChange appointment={appointment} />
         </div>
       )}
 

@@ -13,10 +13,8 @@ import { StatGrid } from "@/components/shared/stat-grid";
 import { VerificationBanner } from "@/components/shared/verification-banner";
 import { buttonVariants } from "@/components/ui/button";
 import { doctorRoutes } from "@/config/routes";
-import {
-  getAppointmentNotes,
-  listDoctorAppointments,
-} from "@/features/appointments/data/appointments";
+import { getAppointmentNotes } from "@/features/appointments/data/appointment-notes";
+import { listDoctorAppointments } from "@/features/appointments/data/appointments";
 import { AppointmentsPanel } from "@/features/doctor-dashboard/components/appointments-panel";
 import {
   countPreviousVisits,

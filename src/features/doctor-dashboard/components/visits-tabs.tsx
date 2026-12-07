@@ -2,6 +2,7 @@ import { CalendarXIcon } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { AppointmentNote } from "@/features/appointments/lib/appointment-notes";
 import { CountBadge } from "@/features/appointments/components/count-badge";
 import type { Appointment } from "@/features/appointments/lib/appointments";
 import { VisitsTable } from "@/features/doctor-dashboard/components/visits-table";
@@ -16,7 +17,7 @@ import type { VisitSummary } from "@/features/visit-summaries/lib/visit-summarie
 
 type VisitsTabsProps = {
   appointments: Appointment[];
-  notes: Record<string, string>;
+  notes: Record<string, AppointmentNote>;
   prescriptions: Record<string, PrescriptionSummary>;
   summaries: Record<string, VisitSummary>;
   labOrders: Record<string, LabOrder>;

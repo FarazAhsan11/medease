@@ -1,3 +1,4 @@
+import type { AppointmentNote } from "@/features/appointments/lib/appointment-notes";
 import { AppointmentStatusBadge } from "@/features/appointments/components/appointment-status-badge";
 import type { Appointment } from "@/features/appointments/lib/appointments";
 import { AppointmentDetailsSheet } from "@/features/doctor-dashboard/components/appointment-details-sheet";
@@ -5,6 +6,8 @@ import { LabOrderBadge } from "@/features/lab-orders/components/lab-order-badge"
 import { LabOrderTests } from "@/features/lab-orders/components/lab-order-tests";
 import type { LabOrder } from "@/features/lab-orders/lib/lab-orders";
 import type { MedicalProfile } from "@/features/medical-profile/lib/medical-profile";
+import { NoteAddenda } from "@/features/doctor-dashboard/components/note-addenda";
+import { NoteMeta } from "@/features/doctor-dashboard/components/note-meta";
 import { ChartSection } from "@/features/patient-chart/components/chart-section";
 import { PrescriptionStatusBadge } from "@/features/prescriptions/components/prescription-status-badge";
 import type { PrescriptionSummary } from "@/features/prescriptions/lib/prescriptions";
@@ -14,7 +17,7 @@ import { formatDate, formatTime } from "@/lib/datetime";
 
 type ChartVisitCardProps = {
   appointment: Appointment;
-  notes: string;
+  notes: AppointmentNote | null;
   previousVisits: number;
   prescription: PrescriptionSummary | null;
   summary: VisitSummary | null;
@@ -86,11 +89,21 @@ export function ChartVisitCard(props: ChartVisitCardProps) {
         </ChartSection>
       )}
 
-      {notes && (
+      {notes && (notes.text || notes.addenda.length > 0) && (
         <ChartSection title="Your private notes">
-          <p className="rounded-xl bg-muted p-3 text-sm break-words whitespace-pre-line">
-            {notes}
-          </p>
+          <div className="grid gap-2">
+            {notes.text && (
+              <p className="rounded-xl bg-muted p-3 text-sm break-words whitespace-pre-line">
+                {notes.text}
+              </p>
+            )}
+            <NoteAddenda addenda={notes.addenda} timezone={timezone} />
+            <NoteMeta
+              appointmentId={appointment.id}
+              note={notes}
+              timezone={timezone}
+            />
+          </div>
         </ChartSection>
       )}
     </article>

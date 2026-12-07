@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PanelCard } from "@/components/shared/panel-card";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
+import type { AppointmentNote } from "@/features/appointments/lib/appointment-notes";
 import type { Appointment } from "@/features/appointments/lib/appointments";
 import { AppointmentDetails } from "@/features/doctor-dashboard/components/appointment-details";
 import type { MedicalProfile } from "@/features/medical-profile/lib/medical-profile";
@@ -16,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 type AppointmentsPanelProps = {
   appointments: Appointment[];
-  notes: Record<string, string>;
+  notes: Record<string, AppointmentNote>;
   previousVisits: Record<string, number>;
   prescriptions: Record<string, PrescriptionSummary>;
   summaries: Record<string, VisitSummary>;
@@ -104,7 +105,7 @@ export function AppointmentsPanel({
           <div className="p-5">
             <AppointmentDetails
               appointment={selected}
-              notes={notes[selected.id] ?? ""}
+              notes={notes[selected.id] ?? null}
               previousVisits={previousVisits[selected.id] ?? 0}
               prescription={prescriptions[selected.id] ?? null}
               summary={summaries[selected.id] ?? null}

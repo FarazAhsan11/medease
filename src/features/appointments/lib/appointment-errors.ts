@@ -30,6 +30,10 @@ const messages: Record<string, string> = {
     "You ordered lab tests for this appointment, so it can't be a no-show. Mark it completed, or cancel the lab order first.",
   has_certificate:
     "You issued a medical certificate for this appointment, so it can't be a no-show. Mark it completed, or cancel the certificate first.",
+  has_visit_summary:
+    "You wrote a visit summary for this appointment, so it can't be a no-show. Keep it completed.",
+  outcome_locked:
+    "The outcome can only be changed within 24 hours of marking it.",
   not_doctor: "Only doctors can change a schedule.",
   overlapping_hours: "Some of your hours overlap. Adjust them and try again.",
   consent_required:

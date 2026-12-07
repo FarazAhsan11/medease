@@ -1,22 +1,26 @@
 "use client";
 
-import { Loader2Icon, LockIcon } from "lucide-react";
+import { Loader2Icon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { saveAppointmentNotes } from "@/features/appointments/actions/save-appointment-notes";
+import { NOTES_MAX_LENGTH } from "@/features/appointments/lib/appointment-notes";
 import { useFormAction } from "@/hooks/use-form-action";
 import { initialFormState } from "@/lib/form-state";
 
 type AppointmentNotesFormProps = {
   appointmentId: string;
   notes: string;
+  // Shown under the label: when the notes lock.
+  hint: string;
 };
 
 export function AppointmentNotesForm({
   appointmentId,
   notes,
+  hint,
 }: AppointmentNotesFormProps) {
   const { pending, onSubmit, fieldError } = useFormAction(
     saveAppointmentNotes,
@@ -34,14 +38,14 @@ export function AppointmentNotesForm({
         id={id}
         name="notes"
         rows={4}
-        maxLength={5000}
+        maxLength={NOTES_MAX_LENGTH}
         defaultValue={notes}
         placeholder="Symptoms, findings, advice…"
         aria-invalid={Boolean(fieldError("notes"))}
+        aria-describedby={`${id}-hint`}
       />
-      <p className="flex items-center gap-1 text-xs text-muted-foreground">
-        <LockIcon className="size-3" aria-hidden />
-        Only you can see these notes.
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {hint}
       </p>
       <Button
         type="submit"

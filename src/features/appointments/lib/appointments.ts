@@ -31,6 +31,8 @@ export type Appointment = {
   cancellationReason: string | null;
   callStartedAt: string | null;
   callEndedAt: string | null;
+  // When the visit was first marked completed or a no-show (FIX-13).
+  outcomeSetAt: string | null;
   createdAt: string;
 };
 
@@ -56,6 +58,7 @@ export type AppointmentRow = {
   cancellation_reason: string | null;
   call_started_at: string | null;
   call_ended_at: string | null;
+  outcome_set_at: string | null;
   created_at: string;
 };
 
@@ -82,6 +85,7 @@ export function toAppointment(row: AppointmentRow): Appointment {
     cancellationReason: row.cancellation_reason,
     callStartedAt: row.call_started_at,
     callEndedAt: row.call_ended_at,
+    outcomeSetAt: row.outcome_set_at,
     createdAt: row.created_at,
   };
 }
@@ -129,6 +133,30 @@ export const hasTakenPlace = (appointment: Appointment, now = Date.now()) =>
 // Booked but already started: waiting for the doctor to record the outcome.
 export const needsOutcome = (appointment: Appointment, now = Date.now()) =>
   appointment.status === "booked" && Date.parse(appointment.startsAt) <= now;
+
+// A completed or no-show mark can be changed for 24 hours after it was first
+// set. Keep in sync with set_appointment_outcome.
+export const OUTCOME_CHANGE_HOURS = 24;
+
+export function outcomeChangeClosesAt(appointment: Appointment) {
+  if (appointment.status !== "completed" && appointment.status !== "no_show") {
+    return null;
+  }
+  if (!appointment.outcomeSetAt) return null;
+  return (
+    Date.parse(appointment.outcomeSetAt) + OUTCOME_CHANGE_HOURS * 60 * MINUTE_MS
+  );
+}
+
+// Whether the doctor can still switch the outcome. A completed visit with a
+// prescription, lab order or summary can't become a no-show.
+export const canChangeOutcome = (
+  appointment: Appointment,
+  allowNoShow: boolean,
+  now = Date.now(),
+) =>
+  (outcomeChangeClosesAt(appointment) ?? 0) > now &&
+  (appointment.status === "no_show" || allowNoShow);
 
 export function groupAppointments(
   appointments: Appointment[],

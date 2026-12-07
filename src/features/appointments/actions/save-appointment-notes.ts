@@ -2,14 +2,21 @@
 
 import { refresh } from "next/cache";
 
+import { noteErrorMessages } from "@/features/appointments/lib/appointment-notes";
 import { appointmentNotesSchema } from "@/features/appointments/schemas/appointment";
-import { getSessionUser } from "@/lib/auth/session";
+import { requireRole } from "@/lib/auth/session";
+import { databaseErrorState } from "@/lib/database-errors";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
-// Notes are private to the doctor; row level security only lets a doctor
-// write notes on their own appointments.
+// Notes are private to the doctor. The database checks the appointment is
+// theirs and still open (14 days from the start), and keeps every version.
 export const saveAppointmentNotes = withFormErrors(
   async (_previousState: FormState, formData: FormData) => {
     const parsed = appointmentNotesSchema.safeParse(
@@ -17,20 +24,18 @@ export const saveAppointmentNotes = withFormErrors(
     );
     if (!parsed.success) return validationError(parsed.error);
 
-    const user = await getSessionUser();
-    if (user?.role !== "doctor") {
-      return formError("Only doctors can add notes.", "not_doctor");
+    const user = await requireRole("doctor");
+    if (await isRateLimited(rateLimits.visitRecordUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     const supabase = await createClient();
-    const { error } = await supabase.from("appointment_notes").upsert({
-      appointment_id: parsed.data.appointmentId,
-      doctor_id: user.id,
-      notes: parsed.data.notes,
+    const { error } = await supabase.rpc("save_appointment_notes", {
+      p_appointment_id: parsed.data.appointmentId,
+      p_notes: parsed.data.notes,
     });
     if (error) {
-      console.error("Saving notes failed:", error.code, error.message);
-      return formError("We couldn't save your notes. Please try again.");
+      return databaseErrorState(error, noteErrorMessages, "Saving notes");
     }
 
     refresh();

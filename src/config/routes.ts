@@ -110,6 +110,8 @@ export const doctorRoutes = {
     `/doctor/appointments/${appointmentId}/prescription`,
   certificate: (appointmentId: string) =>
     `/doctor/appointments/${appointmentId}/certificate`,
+  notesHistory: (appointmentId: string) =>
+    `/doctor/appointments/${appointmentId}/notes`,
   labOrder: (appointmentId: string) =>
     `/doctor/appointments/${appointmentId}/lab-tests`,
   // Reports from tests this doctor ordered, across visits (PRC-11).

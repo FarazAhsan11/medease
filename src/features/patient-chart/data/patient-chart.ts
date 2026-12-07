@@ -2,10 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
-import {
-  getAppointmentNotes,
-  listDoctorPatientAppointments,
-} from "@/features/appointments/data/appointments";
+import { getAppointmentNotes } from "@/features/appointments/data/appointment-notes";
+import { listDoctorPatientAppointments } from "@/features/appointments/data/appointments";
 import {
   hasTakenPlace,
   isUpcoming,

@@ -9,6 +9,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import type { AppointmentNote } from "@/features/appointments/lib/appointment-notes";
 import type { Appointment } from "@/features/appointments/lib/appointments";
 import { AppointmentDetails } from "@/features/doctor-dashboard/components/appointment-details";
 import type { LabOrder } from "@/features/lab-orders/lib/lab-orders";
@@ -19,7 +20,7 @@ import { formatDateTime } from "@/lib/datetime";
 
 type AppointmentDetailsSheetProps = {
   appointment: Appointment;
-  notes: string;
+  notes: AppointmentNote | null;
   previousVisits: number;
   prescription: PrescriptionSummary | null;
   summary: VisitSummary | null;

@@ -118,6 +118,13 @@ export const rateLimits = {
   // Checking a printed prescription, certificate or lab report code: a pharmacy counter
   // checks many in a day; a script guessing codes gets nowhere.
   verifyIp: { name: "verify-ip", limit: 120, windowSeconds: ONE_HOUR },
+  // A doctor saving visit notes, adding addenda or marking outcomes (APT-03,
+  // FIX-13, FIX-14): a full clinic day of saves with room for edits.
+  visitRecordUser: {
+    name: "visit-record-user",
+    limit: 300,
+    windowSeconds: ONE_HOUR,
+  },
   // A doctor issuing or cancelling medical certificates (RX-05).
   certificateUser: {
     name: "certificate-user",
