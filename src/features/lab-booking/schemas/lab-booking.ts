@@ -44,6 +44,8 @@ export const bookLabTestSchema = z
           .nullable(),
       ),
     addressId: optionalId("Choose an address."),
+    // The branch for a lab visit (LAB-14).
+    branchId: optionalId("Choose a branch to visit."),
     // Empty means the account holder; otherwise one of their family members.
     careRecipientId: optionalId("Choose who the test is for."),
     // The doctor's order the page was opened from, if any (LAB-08).

@@ -76,7 +76,7 @@ export function LabBookingCard({
           <span className="break-words">
             {home && booking.address
               ? `Home collection at ${booking.address.area}, ${booking.address.city}`
-              : `Lab visit at ${booking.labAddress}`}
+              : `Lab visit at ${booking.branchName ? `${booking.branchName}, ` : ""}${booking.labAddress}`}
           </span>
         </li>
         <li className="flex items-center gap-1.5">

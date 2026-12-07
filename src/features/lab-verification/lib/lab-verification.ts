@@ -46,7 +46,7 @@ export const labReviewCopy: Record<ReviewDecision, ReviewDecisionCopy> = {
     trigger: "Approve",
     title: "Approve this lab?",
     description:
-      "Only approve after checking the licence with the healthcare commission. Patients will be able to find and book this lab.",
+      "Only approve after checking the licence with the healthcare commission. Patients can find and book this lab once it adds a branch with opening hours.",
     confirm: "Approve lab",
     pending: "Approving…",
   },

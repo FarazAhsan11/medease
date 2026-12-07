@@ -2,7 +2,7 @@ import { CheckIcon, ClockIcon, MapPinIcon } from "lucide-react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
-import { patientRoutes } from "@/config/routes";
+import { patientRoutes, publicRoutes } from "@/config/routes";
 import { CollectionAreasLine } from "@/features/home-collection/components/collection-areas-line";
 import {
   formatTurnaround,
@@ -30,7 +30,12 @@ export function LabPackageCard({ labPackage }: LabPackageCardProps) {
             {labPackage.name}
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {labPackage.labName}
+            <Link
+              href={publicRoutes.lab(labPackage.labId)}
+              className="hover:underline"
+            >
+              {labPackage.labName}
+            </Link>
           </p>
         </div>
         {savings && (

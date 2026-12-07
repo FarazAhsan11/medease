@@ -12,6 +12,7 @@ import { BookingChangeSummary } from "@/features/lab-booking/components/booking-
 import { RescheduleLabBookingForm } from "@/features/lab-booking/components/reschedule-lab-booking-form";
 import {
   getCollectionDays,
+  getLabBranchesPublic,
   getVisitDays,
 } from "@/features/lab-booking/data/booking-options";
 import { getPatientLabBooking } from "@/features/lab-booking/data/lab-bookings";
@@ -54,7 +55,36 @@ export default async function RescheduleLabBookingPage({
   }
 
   const home = booking.collection === "home";
-  const collectionDays = home ? await getCollectionDays(booking.labId) : [];
+  const [collectionDays, branches] = await Promise.all([
+    home ? getCollectionDays(booking.labId) : [],
+    booking.branchId ? getLabBranchesPublic(booking.labId) : [],
+  ]);
+  // Days the booked branch opens; any day for a visit booked before branches.
+  const branch = branches.find((item) => item.id === booking.branchId);
+  const visitDays = home
+    ? []
+    : booking.branchId
+      ? getVisitDays(branch?.hours ?? [])
+      : getVisitDays();
+
+  // The lab stopped taking visits at this branch: there's no day to offer.
+  if (!home && booking.branchId && !branch) {
+    return (
+      <>
+        {back}
+        <EmptyState
+          icon={CalendarXIcon}
+          title="This branch isn't taking new visits"
+          description="Call the lab to change your visit, or cancel it and book at another branch."
+          action={
+            <Link href={patientRoutes.labTests} className={buttonVariants()}>
+              Back to lab tests
+            </Link>
+          }
+        />
+      </>
+    );
+  }
 
   return (
     <>
@@ -70,7 +100,7 @@ export default async function RescheduleLabBookingPage({
               ? new Date(booking.slotStartsAt).toISOString()
               : null
           }
-          visitDays={home ? [] : getVisitDays()}
+          visitDays={visitDays}
           collectionDays={collectionDays}
         />
       </div>

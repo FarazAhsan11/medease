@@ -84,6 +84,8 @@ const patientRoutesByPublicPath: Record<string, string> = {
 export const publicRoutes = {
   labTests: "/lab-tests",
   labTest: (testId: string) => `/lab-tests/${testId}`,
+  // A lab's public page: branches, accreditations, tests and prices (LAB-14).
+  lab: (labId: string) => `/labs/${labId}`,
 } as const;
 
 export function getPatientRouteFor(publicPath: string): string | undefined {
@@ -137,6 +139,8 @@ export const labRoutes = {
   // Opens the report on a short-lived signed link.
   report: (reportId: string) => `/lab/reports/${reportId}`,
   profile: "/lab/profile",
+  newBranch: "/lab/profile/branches/new",
+  branch: (branchId: string) => `/lab/profile/branches/${branchId}`,
   staff: "/lab/staff",
   // Where someone lands once the lab has removed them.
   accessEnded: "/lab/access-ended",

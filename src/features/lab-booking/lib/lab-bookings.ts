@@ -240,6 +240,9 @@ export type LabBooking = {
   labName: string;
   labAddress: string;
   labPhone: string;
+  // The branch of a lab visit, null for home collection and older bookings.
+  branchId: string | null;
+  branchName: string | null;
   patientName: string;
   patientPhone: string | null;
   careRecipientName: string;
@@ -324,6 +327,8 @@ export type LabBookingRow = {
   timezone: string;
   lab_name: string;
   lab_address: string;
+  branch_id: string | null;
+  branch_name: string | null;
   lab_phone: string;
   patient_name: string;
   patient_phone: string | null;
@@ -385,7 +390,7 @@ export type LabBookingRow = {
 };
 
 export const LAB_BOOKING_COLUMNS = `id, lab_id, status, collection, visit_date, slot_starts_at, slot_ends_at, timezone,
-  lab_name, lab_address, lab_phone, patient_name, patient_phone, care_recipient_name,
+  lab_name, lab_address, lab_phone, branch_id, branch_name, patient_name, patient_phone, care_recipient_name,
   care_recipient_relation, care_recipient_date_of_birth, care_recipient_gender,
   street_address, area, city, landmark, contact_name, contact_phone, subtotal,
   collection_fee, total, payment_method, payment_status, payment_due_at, status_reason,
@@ -477,6 +482,8 @@ export function toLabBooking(row: LabBookingRow): LabBooking {
     timezone: row.timezone,
     labName: row.lab_name,
     labAddress: row.lab_address,
+    branchId: row.branch_id,
+    branchName: row.branch_name,
     labPhone: row.lab_phone,
     patientName: row.patient_name,
     patientPhone: row.patient_phone,
@@ -596,6 +603,11 @@ export const labBookingErrorMessages: Record<string, string> = {
   slot_unavailable:
     "That time is no longer available. Please pick another window.",
   slot_full: "Someone just took the last visit in that window. Pick another.",
+  branch_required: "Choose which branch you'll visit.",
+  invalid_branch:
+    "That branch isn't taking visits right now. Reload the page and choose another.",
+  branch_closed:
+    "That branch is closed on the day you picked. Choose another day.",
 };
 
 export const labBookingMoveErrorMessages: Record<string, string> = {
@@ -628,6 +640,10 @@ export const assignCollectorErrorMessages: Record<string, string> = {
 
 // The patient cancelling or moving a booking (LAB-20).
 export const labBookingChangeErrorMessages: Record<string, string> = {
+  invalid_branch:
+    "This branch isn't taking visits now. Cancel and book again, or call the lab.",
+  branch_closed:
+    "The branch is closed on the day you picked. Choose another day.",
   not_patient: "Only patient accounts can change lab bookings.",
   booking_not_found: "This booking isn't in your list.",
   not_changeable:
@@ -666,6 +682,8 @@ export const staleBookingCodes = new Set([
   "item_unavailable",
   "not_collecting",
   "area_not_served",
+  "invalid_branch",
+  "branch_closed",
 ]);
 
 // "Visit on Mon, Nov 10, 2026" or "Mon, Nov 10 · 7:00 AM – 8:00 AM"

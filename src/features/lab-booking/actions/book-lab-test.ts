@@ -54,6 +54,7 @@ export const bookLabTest = withFormErrors(
       p_package_ids: booking.packageIds,
       p_collection: booking.collection,
       p_visit_date: home ? null : booking.visitDate,
+      p_branch_id: home ? null : booking.branchId,
       p_slot_starts_at: home ? booking.slotStartsAt : null,
       p_address_id: home ? booking.addressId : null,
       p_care_recipient_id: booking.careRecipientId,

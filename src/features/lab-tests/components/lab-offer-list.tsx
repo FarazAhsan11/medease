@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { buttonVariants } from "@/components/ui/button";
-import { patientRoutes } from "@/config/routes";
+import { patientRoutes, publicRoutes } from "@/config/routes";
 import { CollectionAreasLine } from "@/features/home-collection/components/collection-areas-line";
 import { formatTurnaround } from "@/features/lab-catalog/lib/lab-catalog";
 import type { LabTestOffer } from "@/features/lab-tests/data/lab-test-catalog";
@@ -59,7 +59,12 @@ export function LabOfferList({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold break-words">
-                  {offer.labName}
+                  <Link
+                    href={publicRoutes.lab(offer.labId)}
+                    className="hover:underline"
+                  >
+                    {offer.labName}
+                  </Link>
                 </h3>
                 <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground">
                   <MapPinIcon className="mt-px size-3.5 shrink-0" aria-hidden />

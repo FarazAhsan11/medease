@@ -91,7 +91,7 @@ export function LabBookingEntry({
             <span className="break-words">
               {home && booking.address && booking.slotStartsAt
                 ? `Home collection, ${formatTime(booking.slotStartsAt, booking.timezone)}${booking.slotEndsAt ? ` – ${formatTime(booking.slotEndsAt, booking.timezone)}` : ""}: ${booking.address.streetAddress}, ${booking.address.area}, ${booking.address.city}${booking.address.landmark ? ` (near ${booking.address.landmark})` : ""}`
-                : "Lab visit"}
+                : `Lab visit${booking.branchName ? ` at ${booking.branchName}` : ""}`}
             </span>
           </p>
           {booking.labOrderId && (

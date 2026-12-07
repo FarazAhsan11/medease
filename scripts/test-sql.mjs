@@ -3230,7 +3230,27 @@ async function createLab({
      ) values ($1, 'Sql Lab', 'PHC-1', 'Sql Person', '+92 300 0000000', 'Lahore', $2, $3, $4)`,
     [user.id, status, authority, license ? `${user.id}/license-1.pdf` : null],
   );
+  // A listed lab has a branch open every day (LAB-14).
+  if (status === "approved") await addOpenBranch(user.id);
   return user;
+}
+
+// A listed branch open all day, every day, so lab visits can be booked for
+// any date.
+async function addOpenBranch(labId, name = "Main branch") {
+  const {
+    rows: [branch],
+  } = await db.query(
+    `insert into public.lab_branches (lab_id, name, street_address, area, city)
+     values ($1, $2, '1 Mall Road', 'Gulberg', 'Lahore') returning id`,
+    [labId, name],
+  );
+  await db.query(
+    `insert into public.lab_branch_hours (branch_id, lab_id, weekday, start_time, end_time)
+     select $1, $2, d, '00:00', '23:59' from generate_series(0, 6) d`,
+    [branch.id, labId],
+  );
+  return branch.id;
 }
 
 // A copy of the report at a new path in its booking's folder, recorded as
@@ -3432,8 +3452,8 @@ async function testLabVerification({ patient }) {
       ]),
     );
   }
-  succeeded(
-    "a lab still edits its phone",
+  denied(
+    "a lab doesn't edit its phone directly either",
     await as(
       lab,
       `update public.lab_profiles set phone = '+92 300 1111111' where id = $1`,
@@ -3569,7 +3589,12 @@ async function testLabVerification({ patient }) {
     "an admin approves and gets the lab's email",
     approval.data?.[0]?.admin_review_lab === ready.email,
   );
-  check("after approval the lab is listed", await isLabListed(ready.id));
+  check(
+    "after approval, without a branch, the lab isn't listed yet",
+    !(await isLabListed(ready.id)),
+  );
+  await addOpenBranch(ready.id);
+  check("with a branch it is listed", await isLabListed(ready.id));
   const approved = await labRow(ready.id);
   check(
     "who approved and when are stored",
@@ -9658,6 +9683,9 @@ async function testSchemaRules() {
     "lab_test_catalog",
     "lab_package_offers",
     "lab_collection_areas",
+    "lab_directory_branches",
+    "lab_directory_branch_hours",
+    "lab_directory_accreditations",
     ...globalGuestTables,
   ]);
   const { rows: readable } = await db.query(`
@@ -13520,6 +13548,531 @@ async function testDocumentVerification({ patient, secondPatient }) {
   );
 }
 
+async function testLabProfile({ patient }) {
+  section("Lab details (LAB-14)");
+
+  const lab = await createLab({ status: "approved" });
+  const otherLab = await createLab({ status: "approved" });
+  const pendingLab = await createLab();
+  const passwordOnly = { ...lab, aal: "aal1" };
+  const idOf = (result) => result.data?.[0]?.[result.fn];
+  const inLock = (result) => ({ ...result, fn: "lock_profile_lab" });
+  const inTrigger = (result) => ({ ...result, fn: "check_lab_visit_branch" });
+  const details = (caller, fields = {}) =>
+    rpc(caller, "save_lab_details", {
+      p_lab_name: "Sql Lab",
+      p_contact_person: "Sql Person",
+      p_phone: "+92 300 2222222",
+      p_about: "Open since 1990.",
+      ...fields,
+    });
+  const labRow = async (id) =>
+    (await db.query(`select * from public.lab_profiles where id = $1`, [id]))
+      .rows[0];
+  const listed = async (id) =>
+    (await db.query(`select 1 from public.lab_directory where id = $1`, [id]))
+      .rowCount === 1;
+
+  succeeded("a lab saves its contact details", await details(lab));
+  const saved = await labRow(lab.id);
+  check(
+    "the phone and about are stored",
+    saved.phone === "+92 300 2222222" && saved.about === "Open since 1990.",
+  );
+  refused(
+    "an approved lab can't rename itself",
+    await details(lab, { p_lab_name: "Another Lab" }),
+    "name_locked",
+  );
+  succeeded(
+    "a lab under review can",
+    await details(pendingLab, { p_lab_name: "Renamed Lab" }),
+  );
+  refused(
+    "a phone too short is refused",
+    await details(lab, { p_phone: "12" }),
+    "invalid_lab_details",
+  );
+  refused(
+    "a password-only session can't edit",
+    inLock(await details(passwordOnly)),
+    "second_factor_required",
+  );
+  denied(
+    "nobody edits the profile directly",
+    await as(
+      lab,
+      `update public.lab_profiles set phone = '+92 300 1111111' where id = $1`,
+      [lab.id],
+    ),
+  );
+
+  section("Branches (LAB-14)");
+
+  const week = (start, end, days = [0, 1, 2, 3, 4, 5, 6]) =>
+    JSON.stringify(days.map((weekday) => ({ weekday, start, end })));
+  const branch = (caller, fields = {}) =>
+    rpc(caller, "save_lab_branch", {
+      p_branch_id: null,
+      p_name: "Gulberg",
+      p_kind: "branch",
+      p_street_address: "12 Main Boulevard",
+      p_area: "Gulberg III",
+      p_city: "Lahore",
+      p_phone: null,
+      p_latitude: 31.5204,
+      p_longitude: 74.3587,
+      p_listed: true,
+      p_ranges: week("08:00", "20:00"),
+      ...fields,
+    });
+
+  const newLab = await createLab();
+  await db.query(
+    `update public.lab_profiles set verification_status = 'approved' where id = $1`,
+    [newLab.id],
+  );
+  check(
+    "an approved lab without a branch isn't listed",
+    !(await listed(newLab.id)),
+  );
+  const firstBranch = idOf(await branch(newLab));
+  check("a lab adds a branch with its hours", Boolean(firstBranch));
+  check("then it's listed", await listed(newLab.id));
+  const hours = (
+    await db.query(
+      `select count(*)::int as n from public.lab_branch_hours where branch_id = $1`,
+      [firstBranch],
+    )
+  ).rows[0].n;
+  check("the week is stored", hours === 7);
+  succeeded(
+    "saving it again replaces the week",
+    await branch(newLab, {
+      p_branch_id: firstBranch,
+      p_ranges: JSON.stringify([
+        { weekday: 1, start: "08:00", end: "13:00" },
+        { weekday: 1, start: "14:00", end: "20:00" },
+      ]),
+    }),
+  );
+  succeeded(
+    "an unlisted branch needs no hours",
+    await branch(newLab, { p_name: "Opening soon", p_listed: false, p_ranges: "[]" }),
+  );
+  succeeded(
+    "unlisting the only listed branch",
+    await branch(newLab, {
+      p_branch_id: firstBranch,
+      p_listed: false,
+      p_ranges: "[]",
+    }),
+  );
+  check("takes the lab off the list", !(await listed(newLab.id)));
+
+  refused(
+    "a listed branch needs hours",
+    await branch(lab, { p_ranges: "[]" }),
+    "no_branch_hours",
+  );
+  refused(
+    "a time that isn't HH:MM is refused",
+    await branch(lab, { p_ranges: week("8am", "20:00") }),
+    "invalid_schedule",
+  );
+  refused(
+    "a weekday out of range is refused",
+    await branch(lab, {
+      p_ranges: JSON.stringify([{ weekday: 9, start: "08:00", end: "09:00" }]),
+    }),
+    "invalid_schedule",
+  );
+  refused(
+    "more than three ranges a day are refused",
+    await branch(lab, {
+      p_ranges: JSON.stringify(
+        ["08", "10", "12", "14"].map((h) => ({
+          weekday: 1,
+          start: `${h}:00`,
+          end: `${h}:30`,
+        })),
+      ),
+    }),
+    "invalid_schedule",
+  );
+  refused(
+    "overlapping ranges are refused",
+    await branch(lab, {
+      p_ranges: JSON.stringify([
+        { weekday: 1, start: "08:00", end: "12:00" },
+        { weekday: 1, start: "11:00", end: "14:00" },
+      ]),
+    }),
+    "overlapping_hours",
+  );
+  refused(
+    "a city off the list is refused",
+    await branch(lab, { p_city: "Atlantis" }),
+    "invalid_branch_details",
+  );
+  refused(
+    "coordinates outside Pakistan are refused",
+    await branch(lab, { p_latitude: 74.3587, p_longitude: 31.5204 }),
+    "invalid_branch_details",
+  );
+  refused(
+    "a second branch with the same name is refused",
+    await branch(lab, { p_name: "Main branch" }),
+    "branch_name_taken",
+  );
+  refused(
+    "another lab's branch can't be edited",
+    await branch(lab, { p_branch_id: firstBranch }),
+    "branch_not_found",
+  );
+  await db.query(
+    `insert into public.lab_branches (lab_id, name, street_address, area, city, listed)
+     select $1, 'Centre ' || n, 'Road', 'Area', 'Lahore', false
+     from generate_series(1, 49) n`,
+    [otherLab.id],
+  );
+  refused(
+    "a lab has at most 50 branches",
+    await branch(otherLab, { p_name: "One too many" }),
+    "too_many_branches",
+  );
+  refused(
+    "a password-only session can't save a branch",
+    inLock(await branch(passwordOnly)),
+    "second_factor_required",
+  );
+
+  const guest = null;
+  const guestBranches = async (labId) =>
+    (
+      await as(
+        guest,
+        `select name from public.lab_directory_branches where lab_id = $1`,
+        [labId],
+      )
+    ).data ?? [];
+  check(
+    "guests see a listed lab's listed branches",
+    (await guestBranches(lab.id)).length === 1,
+  );
+  check(
+    "but not the branches of a lab that isn't listed",
+    (await guestBranches(newLab.id)).length === 0,
+  );
+
+  section("Lab visits at a branch (LAB-14)");
+
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Karachi",
+  }).format(new Date());
+  const weekdayOf = (date) => new Date(`${date}T12:00:00Z`).getUTCDay();
+  const dayAfter = (date, days) =>
+    new Date(Date.parse(`${date}T12:00:00Z`) + days * 864e5)
+      .toISOString()
+      .slice(0, 10);
+  const test = idOf(
+    await rpc(lab, "save_lab_test", {
+      p_test_type_id: "cbc",
+      p_price: 900,
+      p_turnaround_hours: 24,
+      p_home_collection: true,
+      p_preparation: null,
+      p_listed: true,
+    }),
+  );
+  const book = (fields = {}) =>
+    rpc(patient, "book_lab_test", {
+      p_request_id: randomUUID(),
+      p_lab_id: lab.id,
+      p_lab_test_ids: [test],
+      p_package_ids: [],
+      p_collection: "lab",
+      p_visit_date: today,
+      p_slot_starts_at: null,
+      p_address_id: null,
+      p_care_recipient_id: null,
+      ...fields,
+    });
+
+  const onlyBranch = (
+    await db.query(`select id from public.lab_branches where lab_id = $1`, [
+      lab.id,
+    ])
+  ).rows[0].id;
+  const single = idOf(await book());
+  const singleRow = (
+    await db.query(`select * from public.lab_bookings where id = $1`, [single])
+  ).rows[0];
+  check(
+    "with one branch the visit goes there without asking",
+    singleRow?.branch_id === onlyBranch &&
+      singleRow.branch_name === "Main branch" &&
+      singleRow.lab_address === "1 Mall Road, Gulberg, Lahore",
+  );
+
+  // A second branch open only on the day after tomorrow's weekday.
+  const openDay = dayAfter(today, 2);
+  const second = idOf(
+    await branch(lab, {
+      p_name: "DHA",
+      p_phone: "+92 42 1234567",
+      p_ranges: week("09:00", "17:00", [weekdayOf(openDay)]),
+    }),
+  );
+  refused(
+    "with two branches the patient must pick one",
+    inTrigger(await book()),
+    "branch_required",
+  );
+  refused(
+    "a day the branch is closed is refused",
+    inTrigger(await book({ p_branch_id: second, p_visit_date: dayAfter(today, 3) })),
+    "branch_closed",
+  );
+  refused(
+    "another lab's branch is refused",
+    inTrigger(await book({ p_branch_id: firstBranch })),
+    "invalid_branch",
+  );
+  const atSecond = idOf(
+    await book({ p_branch_id: second, p_visit_date: openDay }),
+  );
+  const secondRow = (
+    await db.query(`select * from public.lab_bookings where id = $1`, [atSecond])
+  ).rows[0];
+  check(
+    "a visit at the chosen branch keeps its name, address and phone",
+    secondRow?.branch_name === "DHA" &&
+      secondRow.lab_address === "12 Main Boulevard, Gulberg III, Lahore" &&
+      secondRow.lab_phone === "+92 42 1234567",
+  );
+  refused(
+    "moving it to a day the branch is closed is refused",
+    inTrigger(
+      await rpc(patient, "reschedule_lab_booking", {
+        p_booking_id: atSecond,
+        p_visit_date: dayAfter(openDay, 1),
+      }),
+    ),
+    "branch_closed",
+  );
+  let homeError = null;
+  try {
+    await db.query(
+      `update public.lab_bookings set collection = 'home', branch_id = $2 where id = $1`,
+      [single, onlyBranch],
+    );
+  } catch (error) {
+    homeError = error.message;
+  }
+  check(
+    "a home collection can't name a branch",
+    homeError === "invalid_branch",
+    homeError ?? "no error",
+  );
+
+  refused(
+    "a branch with visits to come can't be deleted",
+    await rpc(lab, "delete_lab_branch", { p_branch_id: second }),
+    "branch_has_bookings",
+  );
+  refused(
+    "another lab's branch can't be deleted",
+    await rpc(lab, "delete_lab_branch", { p_branch_id: firstBranch }),
+    "branch_not_found",
+  );
+  const spare = idOf(await branch(lab, { p_name: "Spare", p_listed: false, p_ranges: "[]" }));
+  succeeded(
+    "a branch with nothing booked is deleted",
+    await rpc(lab, "delete_lab_branch", { p_branch_id: spare }),
+  );
+  const old = idOf(await branch(lab, { p_name: "Old" }));
+  const pastVisit = idOf(
+    await book({ p_branch_id: old, p_visit_date: dayAfter(today, 1) }),
+  );
+  await db.query(
+    `update public.lab_bookings set visit_date = visit_date - 7 where id = $1`,
+    [pastVisit],
+  );
+  succeeded(
+    "a branch with only past visits is deleted",
+    await rpc(lab, "delete_lab_branch", { p_branch_id: old }),
+  );
+  const pastRow = (
+    await db.query(`select * from public.lab_bookings where id = $1`, [
+      pastVisit,
+    ])
+  ).rows[0];
+  check(
+    "a past visit keeps the deleted branch's name",
+    pastRow?.branch_id === null && pastRow.branch_name === "Old",
+  );
+
+  section("Accreditations (LAB-14)");
+
+  const admin = await createUser("admin");
+  const nextYear = dayAfter(today, 365);
+  const accreditation = (caller, fields = {}) =>
+    rpc(caller, "save_lab_accreditation", {
+      p_id: null,
+      p_body: "pnac",
+      p_standard: "ISO 15189",
+      p_certificate_number: "ml-052",
+      p_valid_until: nextYear,
+      ...fields,
+    });
+  const review = (caller, id, decision, fields = {}) =>
+    rpc(caller, "admin_review_lab_accreditation", {
+      p_id: id,
+      p_decision: decision,
+      p_updated_at: fields.updatedAt,
+      p_note: fields.note ?? null,
+    });
+  const updatedAt = async (id) =>
+    (
+      await db.query(
+        `select updated_at from public.lab_accreditations where id = $1`,
+        [id],
+      )
+    ).rows[0]?.updated_at;
+  const shown = async () =>
+    (
+      await as(
+        guest,
+        `select certificate_number from public.lab_directory_accreditations where lab_id = $1`,
+        [lab.id],
+      )
+    ).data ?? [];
+
+  const pnac = idOf(await accreditation(lab));
+  check("a lab adds an accreditation", Boolean(pnac));
+  check(
+    "the number is stored in capitals",
+    (
+      await db.query(
+        `select certificate_number, status from public.lab_accreditations where id = $1`,
+        [pnac],
+      )
+    ).rows[0]?.certificate_number === "ML-052",
+  );
+  check("it doesn't show before review", (await shown()).length === 0);
+  refused(
+    "an expired one is refused",
+    await accreditation(lab, { p_valid_until: dayAfter(today, -1) }),
+    "accreditation_expired",
+  );
+  refused(
+    "an unknown body is refused",
+    await accreditation(lab, { p_body: "iso" }),
+    "invalid_accreditation",
+  );
+  refused(
+    "the same number twice is refused",
+    await accreditation(lab, { p_certificate_number: "ML-052" }),
+    "accreditation_exists",
+  );
+  refused(
+    "another lab's accreditation can't be edited",
+    await accreditation(otherLab, { p_id: pnac }),
+    "accreditation_not_found",
+  );
+  refused(
+    "or deleted",
+    await rpc(otherLab, "delete_lab_accreditation", { p_id: pnac }),
+    "accreditation_not_found",
+  );
+  await db.query(
+    `insert into public.lab_accreditations (lab_id, body, standard, certificate_number, valid_until)
+     select $1, 'other', 'ISO 9001', 'X-' || n, current_date + 30 from generate_series(1, 10) n`,
+    [otherLab.id],
+  );
+  refused(
+    "a lab has at most 10",
+    await accreditation(otherLab),
+    "too_many_accreditations",
+  );
+
+  refused(
+    "only an admin reviews",
+    await review(lab, pnac, "approved", { updatedAt: await updatedAt(pnac) }),
+    "not_admin",
+  );
+  refused(
+    "an unknown decision is refused",
+    await review(admin, pnac, "maybe", { updatedAt: await updatedAt(pnac) }),
+    "invalid_decision",
+  );
+  refused(
+    "a rejection needs a note",
+    await review(admin, pnac, "rejected", { updatedAt: await updatedAt(pnac) }),
+    "note_required",
+  );
+  refused(
+    "an unknown accreditation is refused",
+    await review(admin, randomUUID(), "approved", { updatedAt: new Date() }),
+    "accreditation_not_found",
+  );
+  refused(
+    "a version the admin didn't see is refused",
+    await review(admin, pnac, "approved", { updatedAt: new Date(0) }),
+    "details_changed",
+  );
+  succeeded(
+    "an admin approves it",
+    await review(admin, pnac, "approved", { updatedAt: await updatedAt(pnac) }),
+  );
+  check("then it shows publicly", (await shown()).length === 1);
+  check(
+    "and the lab gets a notice",
+    (
+      await db.query(
+        `select 1 from public.notifications where user_id = $1 and kind = 'lab_accreditation_approved'`,
+        [lab.id],
+      )
+    ).rowCount === 1,
+  );
+  refused(
+    "it can't be reviewed twice",
+    await review(admin, pnac, "rejected", {
+      updatedAt: await updatedAt(pnac),
+      note: "No",
+    }),
+    "already_reviewed",
+  );
+  succeeded(
+    "editing it",
+    await accreditation(lab, { p_id: pnac, p_valid_until: dayAfter(today, 400) }),
+  );
+  check("sends it back for review", (await shown()).length === 0);
+  succeeded(
+    "a lab deletes one",
+    await rpc(lab, "delete_lab_accreditation", { p_id: pnac }),
+  );
+
+  section("Setup checklist (LAB-14)");
+
+  const setup = (await rpc(lab, "get_lab_setup")).data?.[0];
+  check(
+    "the checklist counts what the lab has",
+    setup?.verification_status === "approved" &&
+      setup.branches_with_hours === 2 &&
+      setup.listed_tests === 1 &&
+      setup.live === true,
+    JSON.stringify(setup),
+  );
+  const notLive = (await rpc(newLab, "get_lab_setup")).data?.[0];
+  check(
+    "a lab without a listed branch isn't live",
+    notLive?.live === false && notLive.branches_with_hours === 0,
+    JSON.stringify(notLive),
+  );
+}
+
 async function testEveryRefusalIsTested() {
   section("Every refusal has a test (QA-02)");
 
@@ -13601,6 +14154,7 @@ try {
   await testLabOverview(await freshPatients());
   await testDocumentVerification(await freshPatients());
   await testLabReportVerification(await freshPatients());
+  await testLabProfile(await freshPatients());
   await testConsents();
   await testUpgrade();
   await testReminderUpgrade();

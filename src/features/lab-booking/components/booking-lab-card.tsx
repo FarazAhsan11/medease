@@ -1,14 +1,12 @@
-import {
-  FlaskConicalIcon,
-  HouseIcon,
-  MapPinIcon,
-  PhoneIcon,
-} from "lucide-react";
+import { FlaskConicalIcon, MapPinIcon, PhoneIcon } from "lucide-react";
+import Link from "next/link";
 
 import { IconTile } from "@/components/shared/icon-tile";
+import { publicRoutes } from "@/config/routes";
+import { HomeCollectionSummary } from "@/features/lab-booking/components/home-collection-summary";
 import type { BookingLab } from "@/features/lab-booking/data/booking-options";
 import type { CollectionArea } from "@/features/lab-booking/lib/lab-bookings";
-import { formatFee, telHref } from "@/lib/format";
+import { telHref } from "@/lib/format";
 
 type BookingLabCardProps = {
   lab: BookingLab;
@@ -30,7 +28,12 @@ export function BookingLabCard({ lab, areas, freeAbove }: BookingLabCardProps) {
       <ul className="grid gap-2 text-sm text-muted-foreground">
         <li className="flex items-start gap-2">
           <MapPinIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span className="break-words">{lab.address}</span>
+          <Link
+            href={publicRoutes.lab(lab.id)}
+            className="text-primary hover:underline"
+          >
+            Branches, hours and accreditations
+          </Link>
         </li>
         <li className="flex items-center gap-2">
           <PhoneIcon className="size-4 shrink-0" aria-hidden />
@@ -40,38 +43,7 @@ export function BookingLabCard({ lab, areas, freeAbove }: BookingLabCardProps) {
         </li>
       </ul>
       <div className="border-t pt-4">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <HouseIcon className="size-4" aria-hidden />
-          Home collection
-        </h2>
-        {areas.length === 0 ? (
-          <p className="mt-1 text-sm text-muted-foreground">
-            Not offered by this lab right now.
-          </p>
-        ) : (
-          <>
-            <ul className="mt-2 grid gap-1.5 text-sm">
-              {areas.map((area) => (
-                <li key={area.city}>
-                  <div className="flex justify-between gap-3">
-                    <span>{area.city}</span>
-                    <span className="text-muted-foreground">
-                      {area.fee === 0 ? "Free" : formatFee(area.fee)}
-                    </span>
-                  </div>
-                  {area.note && (
-                    <p className="text-xs text-muted-foreground">{area.note}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {freeAbove !== null && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Free on orders of {formatFee(freeAbove)} or more.
-              </p>
-            )}
-          </>
-        )}
+        <HomeCollectionSummary areas={areas} freeAbove={freeAbove} />
       </div>
     </aside>
   );

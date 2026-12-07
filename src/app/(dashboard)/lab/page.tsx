@@ -14,6 +14,8 @@ import {
   attentionItems,
   overviewStats,
 } from "@/features/lab-dashboard/lib/lab-overview";
+import { LabSetupChecklist } from "@/features/lab-profile/components/lab-setup-checklist";
+import { getLabSetup } from "@/features/lab-profile/data/lab-profile";
 import { getLabVerification } from "@/features/lab-verification/data/lab-verification";
 import { labBannerText } from "@/features/lab-verification/lib/lab-verification";
 import {
@@ -26,10 +28,12 @@ export default async function LabOverviewPage() {
   const member = await requireLabMember("bookings.view");
   const seesAll = memberCan(member, "bookings.view_all");
   const today = toDateKey(new Date(), LAB_TIMEZONE);
-  const [overview, verification] = await Promise.all([
+  const isAdmin = memberCan(member, "profile");
+  const [overview, verification, setup] = await Promise.all([
     getLabOverview(today),
-    // Only the admin handles verification, so only they wait for it.
-    memberCan(member, "profile") ? getLabVerification(member.labId) : null,
+    // Only the admin handles verification and setup, so only they wait for it.
+    isAdmin ? getLabVerification(member.labId) : null,
+    isAdmin ? getLabSetup() : null,
   ]);
 
   return (
@@ -65,9 +69,12 @@ export default async function LabOverviewPage() {
           ownHomeVisits={!seesAll}
           collects={memberCan(member, "bookings.collect")}
         />
-        <NeedsAttentionCard
-          items={attentionItems(overview, memberCan(member, "reports.sign"))}
-        />
+        <div className="grid h-fit gap-6">
+          {setup && !setup.live && <LabSetupChecklist setup={setup} />}
+          <NeedsAttentionCard
+            items={attentionItems(overview, memberCan(member, "reports.sign"))}
+          />
+        </div>
       </div>
     </>
   );

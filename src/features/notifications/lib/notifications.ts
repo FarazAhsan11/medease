@@ -37,6 +37,8 @@ const titles = {
   lab_result_corrected: "A lab report you ordered was corrected",
   medical_certificate_issued: "You have a new medical certificate",
   medical_certificate_cancelled: "A medical certificate was cancelled",
+  lab_accreditation_approved: "Your accreditation was approved",
+  lab_accreditation_rejected: "Your accreditation needs a correction",
 } as const;
 
 export type NotificationKind = keyof typeof titles;

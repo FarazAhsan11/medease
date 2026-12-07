@@ -10,6 +10,9 @@ import { PanelCard } from "@/components/shared/panel-card";
 import { ReviewDecisionDialog } from "@/components/shared/review-decision-dialog";
 import { VerificationStatusBadge } from "@/components/shared/verification-status-badge";
 import { adminRoutes } from "@/config/routes";
+import { LAB_TIMEZONE } from "@/features/lab-booking/lib/lab-bookings";
+import { AccreditationReviewCard } from "@/features/lab-profile/components/accreditation-review-card";
+import { getLabAccreditations } from "@/features/lab-profile/data/lab-profile";
 import { reviewLab } from "@/features/lab-verification/actions/review-lab";
 import {
   getLabReview,
@@ -22,6 +25,7 @@ import {
   licensingAuthorities,
 } from "@/features/lab-verification/lib/lab-verification";
 import { requireAdmin } from "@/lib/auth/session";
+import { toDateKey } from "@/lib/datetime";
 import { isOpenForReview, reviewDecisions } from "@/lib/verification";
 
 export const metadata: Metadata = {
@@ -37,7 +41,10 @@ export default async function AdminLabReviewPage({
 
   if (!review) notFound();
 
-  const licenseLink = await getLicenseLink(review);
+  const [licenseLink, accreditations] = await Promise.all([
+    getLicenseLink(review),
+    getLabAccreditations(review.id),
+  ]);
   const authority = review.licensingAuthority;
   const lookup = authority ? licenceLookups[authority] : undefined;
   const canApprove = isReadyForApproval(review);
@@ -119,6 +126,11 @@ export default async function AdminLabReviewPage({
           </div>
         </PanelCard>
       </div>
+
+      <AccreditationReviewCard
+        accreditations={accreditations}
+        today={toDateKey(new Date(), LAB_TIMEZONE)}
+      />
 
       {review.note && (
         <PanelCard title="Last message to the lab">

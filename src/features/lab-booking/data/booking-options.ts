@@ -7,6 +7,13 @@ import {
   type BookableItem,
   type CollectionArea,
 } from "@/features/lab-booking/lib/lab-bookings";
+import {
+  BRANCH_COLUMNS,
+  toBranches,
+  type BranchHoursRow,
+  type BranchRow,
+} from "@/features/lab-profile/data/lab-profile";
+import type { LabBranch } from "@/features/lab-profile/lib/lab-profile";
 import { addDaysToDateKey, dateChipParts, toDateKey } from "@/lib/datetime";
 import {
   groupSlotsByDay,
@@ -14,6 +21,7 @@ import {
   type DateOption,
 } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/server";
+import type { WeeklyRange } from "@/lib/weekly-hours";
 
 // Everything the booking page offers for one lab, read through the public
 // views, which show only listed items from verified labs.
@@ -23,6 +31,7 @@ export type BookingLab = {
   name: string;
   address: string;
   phone: string;
+  about: string | null;
 };
 
 export type LabBookingOptions = {
@@ -33,8 +42,10 @@ export type LabBookingOptions = {
   freeAbove: number | null;
   // Collection windows grouped by day, full ones marked.
   collectionDays: BookingDay[];
-  // Days a lab visit can be booked for.
-  visitDays: DateOption[];
+  // Listed branches with their hours (LAB-14).
+  branches: LabBranch[];
+  // Days a lab visit can be booked for, by branch.
+  visitDaysByBranch: Record<string, DateOption[]>;
 };
 
 type TestRow = {
@@ -81,17 +92,65 @@ function toCollectionDays(rows: SlotRow[]): BookingDay[] {
   );
 }
 
-// Days a lab visit can be booked for: today and the next 13.
-export function getVisitDays(): DateOption[] {
-  const today = toDateKey(new Date(), LAB_TIMEZONE);
+// Days a lab visit can be booked for: today and the next 13, and with a
+// branch's hours only the days it opens (today only if it's still open later),
+// as check_lab_visit_branch decides. Bookings made before branches have none.
+export function getVisitDays(hours?: WeeklyRange[] | null): DateOption[] {
+  const now = new Date();
+  const today = toDateKey(now, LAB_TIMEZONE);
+  const time = new Intl.DateTimeFormat("en-GB", {
+    timeZone: LAB_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(now);
+
   return Array.from({ length: VISIT_WINDOW_DAYS }, (_, index) => {
     const key = addDaysToDateKey(today, index);
-    return {
+    return { key, index, weekday: new Date(`${key}T12:00:00Z`).getUTCDay() };
+  })
+    .filter(
+      ({ index, weekday }) =>
+        !hours ||
+        hours.some(
+          (range) =>
+            range.weekday === weekday && (index > 0 || range.end > time),
+        ),
+    )
+    .map(({ key, index }) => ({
       value: key,
       ...dateChipParts(key, LAB_TIMEZONE),
       note: index === 0 ? "Today" : undefined,
-    };
-  });
+    }));
+}
+
+// A listed lab's listed branches with their hours, as anyone may read them.
+export async function getLabBranchesPublic(
+  labId: string,
+): Promise<LabBranch[]> {
+  const supabase = await createClient();
+  const [branches, hours] = await Promise.all([
+    supabase
+      .from("lab_directory_branches")
+      .select(BRANCH_COLUMNS)
+      .eq("lab_id", labId)
+      .order("name")
+      .returns<BranchRow[]>(),
+    supabase
+      .from("lab_directory_branch_hours")
+      .select("branch_id, weekday, start_time, end_time")
+      .eq("lab_id", labId)
+      .order("weekday")
+      .order("start_time")
+      .returns<BranchHoursRow[]>(),
+  ]);
+  if (branches.error) {
+    throw new Error(`lab_directory_branches: ${branches.error.message}`);
+  }
+  if (hours.error) {
+    throw new Error(`lab_directory_branch_hours: ${hours.error.message}`);
+  }
+  return toBranches(branches.data ?? [], hours.data ?? []);
 }
 
 // The lab's collection windows for the next two weeks, full ones marked.
@@ -106,20 +165,24 @@ export async function getCollectionDays(labId: string): Promise<BookingDay[]> {
   return toCollectionDays((data ?? []) as SlotRow[]);
 }
 
+// Collection windows are for signed-in users only, so the public lab page
+// leaves them out.
 export async function getLabBookingOptions(
   labId: string,
+  { collectionWindows = true }: { collectionWindows?: boolean } = {},
 ): Promise<LabBookingOptions | null> {
   const supabase = await createClient();
-  const [lab, tests, packages, areas] = await Promise.all([
+  const [lab, tests, packages, areas, branches] = await Promise.all([
     supabase
       .from("lab_directory")
-      .select("id, lab_name, address, phone")
+      .select("id, lab_name, address, phone, about")
       .eq("id", labId)
       .maybeSingle<{
         id: string;
         lab_name: string;
         address: string;
         phone: string;
+        about: string | null;
       }>(),
     supabase
       .from("lab_test_offers")
@@ -141,6 +204,7 @@ export async function getLabBookingOptions(
       .eq("lab_id", labId)
       .order("city")
       .returns<AreaRow[]>(),
+    getLabBranchesPublic(labId),
   ]);
 
   if (lab.error) throw new Error(`lab_directory: ${lab.error.message}`);
@@ -154,7 +218,9 @@ export async function getLabBookingOptions(
   if (!lab.data) return null;
 
   const collectionDays =
-    areas.data.length > 0 ? await getCollectionDays(labId) : [];
+    collectionWindows && areas.data.length > 0
+      ? await getCollectionDays(labId)
+      : [];
 
   return {
     lab: {
@@ -162,6 +228,7 @@ export async function getLabBookingOptions(
       name: lab.data.lab_name,
       address: lab.data.address,
       phone: lab.data.phone,
+      about: lab.data.about,
     },
     items: [
       ...packages.data.map((row): BookableItem => ({
@@ -189,6 +256,9 @@ export async function getLabBookingOptions(
     areas: areas.data.map(({ city, fee, note }) => ({ city, fee, note })),
     freeAbove: areas.data[0]?.free_above ?? null,
     collectionDays,
-    visitDays: getVisitDays(),
+    branches,
+    visitDaysByBranch: Object.fromEntries(
+      branches.map((branch) => [branch.id, getVisitDays(branch.hours)]),
+    ),
   };
 }

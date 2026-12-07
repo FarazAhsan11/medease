@@ -113,7 +113,8 @@ export default async function PatientBookLabPage({
             areas={options.areas}
             freeAbove={options.freeAbove}
             collectionDays={options.collectionDays}
-            visitDays={options.visitDays}
+            branches={options.branches}
+            visitDaysByBranch={options.visitDaysByBranch}
             addresses={addresses}
             recipients={familyMembers.map((member) => ({
               value: member.id,

@@ -3,10 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { DatePickerChips } from "@/components/shared/date-picker-chips";
 import { SelectField } from "@/components/shared/select-field";
 import type { PatientAddress } from "@/features/addresses/lib/addresses";
 import { bookLabTest } from "@/features/lab-booking/actions/book-lab-test";
+import { BranchVisitPicker } from "@/features/lab-booking/components/branch-visit-picker";
 import { BookingItemPicker } from "@/features/lab-booking/components/booking-item-picker";
 import { CollectionAddressPicker } from "@/features/lab-booking/components/collection-address-picker";
 import { CollectionMethodPicker } from "@/features/lab-booking/components/collection-method-picker";
@@ -22,6 +22,7 @@ import {
   type CollectionArea,
   type PaymentMethod,
 } from "@/features/lab-booking/lib/lab-bookings";
+import type { LabBranch } from "@/features/lab-profile/lib/lab-profile";
 import { useFormAction } from "@/hooks/use-form-action";
 import { useRefreshOnVisible } from "@/hooks/use-refresh-on-visible";
 import { initialFormState } from "@/lib/form-state";
@@ -35,7 +36,9 @@ type LabBookingFormProps = {
   areas: CollectionArea[];
   freeAbove: number | null;
   collectionDays: BookingDay[];
-  visitDays: DateOption[];
+  // Listed branches and the days each can be visited (LAB-14).
+  branches: LabBranch[];
+  visitDaysByBranch: Record<string, DateOption[]>;
   addresses: PatientAddress[];
   // Family members the test can be for, besides the account holder.
   recipients: { value: string; label: string }[];
@@ -55,7 +58,8 @@ export function LabBookingForm({
   areas,
   freeAbove,
   collectionDays,
-  visitDays,
+  branches,
+  visitDaysByBranch,
   addresses,
   recipients,
   initialRecipientId,
@@ -68,7 +72,11 @@ export function LabBookingForm({
   const [requestId] = useState(() => crypto.randomUUID());
   const [selected, setSelected] = useState(initialSelected);
   const [method, setMethod] = useState<"lab" | "home">("lab");
+  const [branchId, setBranchId] = useState<string | null>(
+    branches.length === 1 ? branches[0].id : null,
+  );
   const [visitDate, setVisitDate] = useState<string | null>(null);
+  const visitDays = branchId ? (visitDaysByBranch[branchId] ?? []) : [];
   const [payment, setPayment] = useState<PaymentMethod>(
     onlinePayments ? "online" : "cash",
   );
@@ -118,9 +126,11 @@ export function LabBookingForm({
             : !chosenSlot
               ? "Pick a collection window."
               : null
-          : !visitDate
-            ? "Pick a day for your visit."
-            : null;
+          : !branchId
+            ? "Choose a branch to visit."
+            : !visitDate
+              ? "Pick a day for your visit."
+              : null;
 
   useEffect(() => {
     if (state.code && staleBookingCodes.has(state.code)) router.refresh();
@@ -144,6 +154,7 @@ export function LabBookingForm({
         name="visitDate"
         value={home ? "" : (visitDate ?? "")}
       />
+      <input type="hidden" name="branchId" value={home ? "" : (branchId ?? "")} />
       <input
         type="hidden"
         name="slotStartsAt"
@@ -212,17 +223,19 @@ export function LabBookingForm({
           />
         </>
       ) : (
-        <div className="space-y-2">
-          <DatePickerChips
-            dates={visitDays}
-            value={visitDate}
-            onChange={(date) => setVisitDate(date.value)}
-          />
-          <p className="text-xs text-muted-foreground">
-            {fieldError("visitDate") ??
-              "Visit any time the lab is open that day."}
-          </p>
-        </div>
+        <BranchVisitPicker
+          branches={branches}
+          branchId={branchId}
+          onBranchChange={(id) => {
+            setBranchId(id || null);
+            setVisitDate(null);
+          }}
+          days={visitDays}
+          visitDate={visitDate}
+          onDateChange={setVisitDate}
+          branchError={fieldError("branchId")}
+          dateError={fieldError("visitDate")}
+        />
       )}
 
       {/* A doctor's order is for the person seen at the visit. */}
