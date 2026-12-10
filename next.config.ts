@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { noindexPaths } from "./src/config/indexing";
+
 const isDev = process.env.NODE_ENV !== "production";
 
 const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -50,6 +52,10 @@ const consultationPermissions = [
   },
 ];
 
+// Signed-in areas and account flows stay out of search results (FIX-05). A
+// header also covers redirects, which carry no meta tag.
+const noindexHeaders = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
+
 const nextConfig: NextConfig = {
   async headers() {
     // When two rules match, the later one wins for a header they share.
@@ -64,6 +70,7 @@ const nextConfig: NextConfig = {
         headers: consultationPermissions,
       },
       { source: "/verify/:path*", headers: verifyHeaders },
+      ...noindexPaths.map((source) => ({ source, headers: noindexHeaders })),
     ];
   },
 };
