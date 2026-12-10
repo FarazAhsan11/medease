@@ -29,8 +29,14 @@ export const cancelAppointment = withFormErrors(
     });
     if (error) return appointmentErrorState(error);
 
-    const row = data as AppointmentRow & { doctor_email: string | null };
-    notifyAppointmentCancelled(toAppointment(row), row.doctor_email);
+    const row = data as AppointmentRow & {
+      doctor_email: string | null;
+      patient_account_email: string | null;
+    };
+    notifyAppointmentCancelled(toAppointment(row), {
+      patient: row.patient_account_email,
+      doctor: row.doctor_email,
+    });
 
     refresh();
     return { status: "success", message: "The appointment was cancelled." };

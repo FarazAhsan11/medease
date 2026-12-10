@@ -43,7 +43,11 @@ export const bookAppointment = withFormErrors(
     if (error) return appointmentErrorState(error);
 
     const row = data as AppointmentRow & { doctor_email: string | null };
-    notifyAppointmentBooked(toAppointment(row), row.doctor_email);
+    // Copied from the account just now, so it's the current address.
+    notifyAppointmentBooked(toAppointment(row), {
+      patient: row.patient_email,
+      doctor: row.doctor_email,
+    });
 
     // Generic on purpose: the flash cookie is readable in the browser. The
     // appointments page shows the details.

@@ -25,6 +25,7 @@ export type Appointment = {
   consultationFee: number;
   timezone: string;
   patientName: string;
+  // The address at booking, kept as history; emails use the current one (FIX-11).
   patientEmail: string;
   patientPhone: string | null;
   cancelledBy: "patient" | "doctor" | null;

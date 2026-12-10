@@ -16,21 +16,26 @@ import { sendMailAfterResponse } from "@/lib/mailer.server";
 const doctorWants = (appointment: Appointment) => () =>
   wantsEmail(appointment.doctorId, "doctor_bookings");
 
+// Where the emails go: each account's current address, which the database
+// reads when it answers (FIX-11). The address copied onto the appointment is
+// history and is never emailed after booking.
+type Recipients = { patient: string | null; doctor: string | null };
+
 export function notifyAppointmentBooked(
   appointment: Appointment,
-  doctorEmail: string | null,
+  recipients: Recipients,
 ) {
   const siteUrl = getSiteUrl();
   sendMailAfterResponse([
     {
-      to: appointment.patientEmail,
+      to: recipients.patient,
       content: bookingConfirmationEmail(
         appointment,
         new URL(patientRoutes.appointments, siteUrl).toString(),
       ),
     },
     {
-      to: doctorEmail,
+      to: recipients.doctor,
       content: newBookingEmail(
         appointment,
         new URL(doctorRoutes.appointments, siteUrl).toString(),
@@ -42,14 +47,14 @@ export function notifyAppointmentBooked(
 
 export function notifyAppointmentCancelled(
   appointment: Appointment,
-  doctorEmail: string | null,
+  recipients: Recipients,
 ) {
   const siteUrl = getSiteUrl();
   // Tell whoever didn't cancel.
   sendMailAfterResponse([
     appointment.cancelledBy === "doctor"
       ? {
-          to: appointment.patientEmail,
+          to: recipients.patient,
           content: cancellationEmail(
             appointment,
             "patient",
@@ -57,7 +62,7 @@ export function notifyAppointmentCancelled(
           ),
         }
       : {
-          to: doctorEmail,
+          to: recipients.doctor,
           content: cancellationEmail(
             appointment,
             "doctor",

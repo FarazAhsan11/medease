@@ -7556,6 +7556,79 @@ async function testReminders() {
   );
 }
 
+async function testCurrentEmails() {
+  section("Emails go to the current address (FIX-11)");
+
+  const doctor = await createDoctor();
+  const server = { role: "service_role" };
+  // The patient changes their email after booking (AUTH-09).
+  const changeEmail = async (user) => {
+    const address = `new-${randomUUID()}@example.test`;
+    await db.query(`update auth.users set email = $2 where id = $1`, [
+      user.id,
+      address,
+    ]);
+    return address;
+  };
+
+  const patient = await createPatient();
+  const booked = await createAppointment(doctor, patient, { from: 120 });
+  const newAddress = await changeEmail(patient);
+  const cancelled = await rpc(doctor, "cancel_appointment", {
+    p_appointment_id: booked,
+  });
+  check(
+    "a cancellation goes to the patient's new address",
+    cancelled.data?.[0]?.cancel_appointment?.patient_account_email ===
+      newAddress,
+  );
+  check(
+    "the address at booking stays on the appointment as history",
+    (await appointmentRow(booked)).patient_email === patient.email,
+  );
+
+  const rxPatient = await createPatient();
+  const visit = await startedVisit(doctor, rxPatient);
+  const rxAddress = await changeEmail(rxPatient);
+  const issued = await issue(doctor, visit);
+  succeeded("a prescription is issued after the change", issued);
+  const issuedRow = issued.data?.[0]?.issue_prescription;
+  check(
+    "its email goes to the new address",
+    issuedRow?.patient_email === rxAddress,
+  );
+  const cancelledRx = await rpc(doctor, "cancel_prescription", {
+    p_prescription_id: issuedRow?.id,
+    p_reason: TAG,
+  });
+  check(
+    "so does the cancellation's",
+    cancelledRx.data?.[0]?.cancel_prescription?.patient_email === rxAddress,
+  );
+
+  const due = await reminderVisit(doctor, 23 * 60, 48);
+  const reminderAddress = await changeEmail(due.patient);
+  const claimed = await rpc(server, "claim_appointment_reminders");
+  check(
+    "a reminder goes to the new address",
+    claimed.data?.find((row) => row.appointment_id === due.id)
+      ?.patient_email === reminderAddress,
+  );
+  await db.query(
+    `update public.appointment_reminders
+     set last_attempt_at = now() - interval '11 minutes'
+     where appointment_id = $1`,
+    [due.id],
+  );
+  const retryAddress = await changeEmail(due.patient);
+  const retried = await rpc(server, "claim_appointment_reminders");
+  check(
+    "and a retry reads the address again",
+    retried.data?.find((row) => row.appointment_id === due.id)
+      ?.patient_email === retryAddress,
+  );
+}
+
 async function testReminderRetries() {
   section("Failed reminder emails (REL-07)");
 
@@ -14241,6 +14314,7 @@ try {
   await testTimeOff(await freshPatients());
   await testReminders();
   await testReminderRetries();
+  await testCurrentEmails();
   await testReminderSchedule();
   await testMedicineReminderSettings();
   await testNotificationPreferences();
