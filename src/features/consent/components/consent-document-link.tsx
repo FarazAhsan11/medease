@@ -12,6 +12,10 @@ const links: Record<ConsentDocument, { label: string; href: string }> = {
     href: legalRoutes.telemedicineConsent,
   },
   "partner-terms": { label: "Partner Terms", href: legalRoutes.partnerTerms },
+  "ai-assistant-notice": {
+    label: "AI Assistant Notice",
+    href: legalRoutes.aiAssistantNotice,
+  },
 };
 
 // Opens in a new tab so a half-filled form isn't lost.

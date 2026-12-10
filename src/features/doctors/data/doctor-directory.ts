@@ -136,6 +136,31 @@ export async function searchDoctors(search: DoctorSearch) {
   };
 }
 
+// The AI assistant's suggestion (AI-01): a few doctors of one specialty, those
+// taking bookings first, ordered like the directory.
+// Takes the client when called while a response streams, after the request's
+// cookies may be gone.
+export async function findDoctorsBySpecialty(
+  specialty: string,
+  limit: number,
+  client?: Awaited<ReturnType<typeof createClient>>,
+): Promise<DirectoryDoctor[]> {
+  const supabase = client ?? (await createClient());
+  const { data, error } = await supabase
+    .from("doctor_directory")
+    .select(COLUMNS)
+    .eq("specialization", specialty)
+    .order("accepting_appointments", { ascending: false })
+    .order("has_schedule", { ascending: false })
+    .order("experience_years", { ascending: false })
+    .order("full_name")
+    .limit(limit)
+    .returns<DoctorRow[]>();
+
+  if (error) throw new Error(`doctor_directory: ${error.message}`);
+  return data.map(toDoctor);
+}
+
 // Cached per request: the booking page and its metadata both need it.
 export const getDirectoryDoctor = cache(async (id: string) => {
   if (!z.uuid().safeParse(id).success) return null;

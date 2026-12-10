@@ -1,31 +1,22 @@
-import { BotIcon, RotateCcwIcon } from "lucide-react";
+import { BotIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { IconTile } from "@/components/shared/icon-tile";
-import { Button } from "@/components/ui/button";
 
-export function ChatHeader() {
+// `action` is the conversation's "New chat" button, when there is one.
+export function ChatHeader({ action }: { action?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 border-b px-5 py-3">
       <div className="flex items-center gap-3">
-        <div className="relative">
-          <IconTile icon={BotIcon} tone="solid" />
-          <span className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-card bg-success" />
-        </div>
+        <IconTile icon={BotIcon} tone="solid" />
         <div>
           <h1 className="text-sm font-semibold">MedEase assistant</h1>
           <p className="text-xs text-muted-foreground">
-            AI medical assistant · Online
+            AI health assistant · not a doctor
           </p>
         </div>
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="gap-1.5 text-muted-foreground"
-      >
-        <RotateCcwIcon aria-hidden />
-        New chat
-      </Button>
+      {action}
     </div>
   );
 }

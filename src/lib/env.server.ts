@@ -146,3 +146,13 @@ export function getTurnEnv() {
 
   return result.success ? result.data : null;
 }
+
+// AI assistant (AI-01). On Vercel the AI Gateway authenticates with the
+// deployment's OIDC token, so the key is only needed on a developer's machine.
+// Without either, the chat route answers that the assistant is unavailable.
+export function getAiGatewayKey() {
+  return process.env.AI_GATEWAY_API_KEY || null;
+}
+
+export const isAiGatewayConfigured = () =>
+  Boolean(getAiGatewayKey() || process.env.VERCEL);

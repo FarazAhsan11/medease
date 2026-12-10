@@ -6,10 +6,15 @@ import type { DashboardRole } from "@/config/dashboards";
 import { createClient } from "@/lib/supabase/server";
 
 import {
+  AI_ASSISTANT_NOTICE,
   requiredConsents,
   TELEMEDICINE_CONSENT,
 } from "../lib/consent-documents";
-import { getPendingDocuments, type ConsentRow } from "../lib/consent-versions";
+import {
+  currentVersion,
+  getPendingDocuments,
+  type ConsentRow,
+} from "../lib/consent-versions";
 
 // Cached because requireRole runs in layouts and pages alike. A failed read
 // throws: unlike the second factor, nothing further down would ask again.
@@ -36,4 +41,16 @@ export async function hasTelemedicineConsent() {
   const latest = rows.find((row) => row.document === TELEMEDICINE_CONSENT);
 
   return Boolean(latest && !latest.withdrawn_at);
+}
+
+// AI-04: accepted in its current version. A new version asks again.
+export async function hasAcceptedAiNotice() {
+  const rows = await getConsentRows();
+  const latest = rows.find((row) => row.document === AI_ASSISTANT_NOTICE);
+
+  return Boolean(
+    latest &&
+    !latest.withdrawn_at &&
+    latest.version === currentVersion(AI_ASSISTANT_NOTICE),
+  );
 }

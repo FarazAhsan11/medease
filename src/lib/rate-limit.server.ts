@@ -131,6 +131,20 @@ export const rateLimits = {
     limit: 60,
     windowSeconds: ONE_HOUR,
   },
+  // Accepting the AI assistant notice: once per version, so a few is plenty.
+  aiNoticeUser: { name: "ai-notice-user", limit: 10, windowSeconds: ONE_HOUR },
+  // AI-03. Each message to the AI assistant costs a model call: a few
+  // conversations a day are plenty, and the hourly cap stops a script early.
+  aiMessageHour: {
+    name: "ai-message-hour",
+    limit: 30,
+    windowSeconds: ONE_HOUR,
+  },
+  aiMessageDay: {
+    name: "ai-message-day",
+    limit: 60,
+    windowSeconds: 24 * ONE_HOUR,
+  },
 } as const satisfies Record<string, RateLimit>;
 
 export const RATE_LIMITED_MESSAGE =

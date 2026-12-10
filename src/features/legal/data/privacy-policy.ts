@@ -9,7 +9,7 @@ export const privacyPolicy: LegalDocument = {
   title: "Privacy Policy",
   summary: `What personal data ${name} holds, why we hold it, who can see it and how long we keep it.`,
   version: "1.4",
-  updated: "4 December 2026",
+  updated: "10 December 2026",
   sections: [
     {
       title: "Who we are",
@@ -30,6 +30,7 @@ export const privacyPolicy: LegalDocument = {
           "Lab bookings: the lab, the tests or packages, the branch and day of a lab visit or the window for home collection, the collection address and contact, the name, relation, date of birth and gender of the person being tested, the price, whether it was paid in cash and when the lab recorded the payment, and each step of the booking (sample collected, processing, report ready, a new sample needed or a cancellation), with when it happened and any reason or note the lab gives, or that you give when you cancel, and each new day or window you move it to. When the lab releases the report, the PDF it uploads, with the name and qualification of the lab staff member who signed it off and when.",
           "Clinical records: prescriptions and medical certificates (sick leave or fitness to resume, with the dates and any remark) your doctor issues, the visit summary your doctor writes for you (diagnosis, advice and any follow-up date), the lab tests your doctor orders (with how urgent they are and any note), whether your doctor has reviewed a report from those tests and any comment they leave on it, and the private notes your doctor keeps.",
           "Messages: what you and a doctor write to each other, and when each message was sent and read.",
+          "AI assistant: if you use it, that you accepted its notice and how many messages you sent in the last day. What you write to the assistant and its replies are not stored.",
           "Documents you upload: the file (PDF, JPG or PNG), the name, type and date you give it, and its size. Only you can see them; doctors cannot.",
           "Medicine reminders: if you turn them on, your chosen times and time zone, and when each reminder went out.",
           "Email settings: which optional emails you have turned off.",
@@ -100,6 +101,12 @@ export const privacyPolicy: LegalDocument = {
               "Helping two browsers connect for a video call",
               "IP addresses only",
               "United States and other countries",
+            ],
+            [
+              "Vercel AI Gateway and Anthropic",
+              "Running the AI assistant, only when you send it a message",
+              "The messages in that conversation, under zero data retention: not kept or used for training",
+              "United States",
             ],
             [
               "Google Maps",

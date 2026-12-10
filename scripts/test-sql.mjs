@@ -10767,6 +10767,33 @@ async function testConsents() {
   );
   check("refused lists save nothing", (await rowsFor(patient.id)).length === 0);
 
+  // AI-04: the assistant's notice is accepted once, on its own.
+  const aiUser = await createUser("patient");
+  succeeded(
+    "a patient accepts the AI assistant notice",
+    await accept(aiUser, [{ document: "ai-assistant-notice", version: "1.0" }]),
+  );
+  check(
+    "the AI notice is recorded with its version",
+    (await rowsFor(aiUser.id)).some(
+      (row) =>
+        row.document === "ai-assistant-notice" &&
+        row.version === "1.0" &&
+        row.withdrawn_at === null,
+    ),
+  );
+  check(
+    "accepting the AI notice is audited",
+    (await auditFor(aiUser.id, "consent.accepted")).some(
+      (row) => row.details.document === "ai-assistant-notice",
+    ),
+  );
+  refused(
+    "the AI notice can't be withdrawn on its own",
+    await withdraw(aiUser, "ai-assistant-notice"),
+    "not_withdrawable",
+  );
+
   refused("booking needs the consent", await book(patient), "consent_required");
   refused(
     "nothing to withdraw yet",

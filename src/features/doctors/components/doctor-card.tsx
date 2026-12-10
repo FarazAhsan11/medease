@@ -9,8 +9,21 @@ import { patientRoutes } from "@/config/routes";
 import type { DirectoryDoctor } from "@/features/doctors/data/doctor-directory";
 import { formatFee } from "@/lib/format";
 
+// The fields a card shows, so the AI assistant's suggestions can use it too.
+export type DoctorCardData = Pick<
+  DirectoryDoctor,
+  | "id"
+  | "fullName"
+  | "specialization"
+  | "city"
+  | "experienceYears"
+  | "consultationFee"
+  | "acceptingAppointments"
+  | "hasSchedule"
+>;
+
 type DoctorCardProps = {
-  doctor: DirectoryDoctor;
+  doctor: DoctorCardData;
 };
 
 export function DoctorCard({ doctor }: DoctorCardProps) {

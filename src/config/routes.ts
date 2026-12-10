@@ -14,6 +14,7 @@ export const legalRoutes = {
   telemedicineConsent: "/legal/telemedicine-consent",
   refunds: "/legal/refunds",
   partnerTerms: "/legal/partner-terms",
+  aiAssistantNotice: "/legal/ai-assistant-notice",
 } as const;
 
 // Signed-in flows live inside each role's dashboard so the UI never switches

@@ -1,10 +1,12 @@
-import { PreviewNotice } from "@/components/shared/preview-notice";
 import { SignInPrompt } from "@/components/shared/sign-in-prompt";
 import { patientRoutes } from "@/config/routes";
-import { ChatComposer } from "@/features/chat/components/chat-composer";
 import { ChatEmptyState } from "@/features/chat/components/chat-empty-state";
 import { ChatHeader } from "@/features/chat/components/chat-header";
+import { hasAcceptedAiNotice } from "@/features/consent/data/consents";
 import { cn } from "@/lib/utils";
+
+import { AiNoticeCard } from "./ai-notice-card";
+import { ChatConversation } from "./chat-conversation";
 
 type ChatPanelProps = {
   // Guests see the assistant but must log in before chatting.
@@ -12,7 +14,7 @@ type ChatPanelProps = {
   className?: string;
 };
 
-export function ChatPanel({ locked = false, className }: ChatPanelProps) {
+export async function ChatPanel({ locked = false, className }: ChatPanelProps) {
   return (
     <div
       className={cn(
@@ -20,25 +22,40 @@ export function ChatPanel({ locked = false, className }: ChatPanelProps) {
         className,
       )}
     >
-      <ChatHeader />
-      <div className="p-3 pb-0">
-        <PreviewNotice feature="The AI assistant" />
-      </div>
-      <div aria-live="polite" className="flex flex-1 flex-col overflow-y-auto">
-        <ChatEmptyState />
-      </div>
-      {locked ? (
-        <div className="border-t p-4">
-          <SignInPrompt
-            title="Log in to start chatting"
-            description="Your conversation stays private to your account."
-            href={patientRoutes.talkToAi}
-            className="bg-background"
-          />
-        </div>
-      ) : (
-        <ChatComposer />
-      )}
+      {locked ? <LockedChat /> : <PatientChat />}
     </div>
   );
+}
+
+function LockedChat() {
+  return (
+    <>
+      <ChatHeader />
+      <div className="flex flex-1 flex-col overflow-y-auto">
+        <ChatEmptyState />
+      </div>
+      <div className="border-t p-4">
+        <SignInPrompt
+          title="Log in to start chatting"
+          description="Your conversation isn't stored: it stays in your browser until you leave."
+          href={patientRoutes.talkToAi}
+          className="bg-background"
+        />
+      </div>
+    </>
+  );
+}
+
+// AI-04: the notice comes first, and again when its version changes.
+async function PatientChat() {
+  if (!(await hasAcceptedAiNotice())) {
+    return (
+      <>
+        <ChatHeader />
+        <AiNoticeCard />
+      </>
+    );
+  }
+
+  return <ChatConversation />;
 }

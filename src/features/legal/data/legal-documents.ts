@@ -1,3 +1,4 @@
+import { aiAssistantNotice } from "./ai-assistant-notice";
 import type { LegalDocument } from "./legal-types";
 import { partnerTerms } from "./partner-terms";
 import { privacyPolicy } from "./privacy-policy";
@@ -11,6 +12,7 @@ export const legalDocuments: LegalDocument[] = [
   telemedicineConsent,
   refundPolicy,
   partnerTerms,
+  aiAssistantNotice,
 ];
 
 export function getLegalDocument(slug: string) {

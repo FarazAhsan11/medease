@@ -81,25 +81,48 @@ async function needsSecondFactorCheck(user: SessionUser) {
   return hasPairedFactor();
 }
 
+export type RoleCheck =
+  | { ok: true; user: SessionUser }
+  | { ok: false; reason: "wrong_role"; user: SessionUser }
+  | { ok: false; reason: "signed_out" | "second_factor" | "consent" };
+
+// The checks behind requireRole, as a result rather than a redirect, for
+// Route Handlers that answer fetch() calls with a status code.
+export async function checkRole(role: DashboardRole): Promise<RoleCheck> {
+  const user = await getSessionUser();
+
+  if (!user) return { ok: false, reason: "signed_out" };
+  if (user.role !== role) return { ok: false, reason: "wrong_role", user };
+
+  const [secondFactorNeeded, pendingConsents] = await Promise.all([
+    needsSecondFactorCheck(user),
+    getPendingConsents(user.role),
+  ]);
+  if (secondFactorNeeded) return { ok: false, reason: "second_factor" };
+  if (pendingConsents.length > 0) return { ok: false, reason: "consent" };
+
+  return { ok: true, user };
+}
+
 // Use in every dashboard layout and data access path. The proxy only does an
 // optimistic redirect; this is the real authorization check. It covers the
 // second factor too: the database enforces the same rule on clinical data
 // (private.second_factor_ok), so this redirect is the friendly half of it.
 // Consent is checked alongside so the page doesn't wait on one, then the other.
 export async function requireRole(role: DashboardRole): Promise<SessionUser> {
-  const user = await getSessionUser();
+  const check = await checkRole(role);
+  if (check.ok) return check.user;
 
-  if (!user) redirect(dashboards[role].loginHref);
-  if (user.role !== role) redirect(dashboards[user.role].home);
-
-  const [secondFactorNeeded, pendingConsents] = await Promise.all([
-    needsSecondFactorCheck(user),
-    getPendingConsents(user.role),
-  ]);
-  if (secondFactorNeeded) redirect(twoFactorRoute);
-  if (pendingConsents.length > 0) redirect(consentRoute);
-
-  return user;
+  switch (check.reason) {
+    case "signed_out":
+      redirect(dashboards[role].loginHref);
+    case "wrong_role":
+      redirect(dashboards[check.user.role].home);
+    case "second_factor":
+      redirect(twoFactorRoute);
+    case "consent":
+      redirect(consentRoute);
+  }
 }
 
 export const requireAdmin = () => requireRole("admin");

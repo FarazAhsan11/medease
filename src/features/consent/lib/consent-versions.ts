@@ -9,7 +9,7 @@ export type ConsentRow = {
   withdrawn_at: string | null;
 };
 
-function currentVersion(document: ConsentDocument) {
+export function currentVersion(document: ConsentDocument) {
   const legalDocument = getLegalDocument(document);
   if (!legalDocument) throw new Error(`No legal document: ${document}`);
 

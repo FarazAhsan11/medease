@@ -14,12 +14,15 @@
     "admin:create": "node --env-file=.env.local scripts/create-admin.mjs",
     "test:db": "node --env-file=.env.local scripts/test-db.mjs",
     "test:sql": "node scripts/test-sql.mjs",
-    "srs": "node scripts/srs.mjs"
+    "srs": "node scripts/srs.mjs",
+    "ai:eval": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/ai-eval.mjs"
   },
   "dependencies": {
+    "@ai-sdk/react": "^4.0.199",
     "@base-ui/react": "^1.8.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.3",
+    "ai": "^7.1.4",
     "bwip-js": "^4.11.4",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",

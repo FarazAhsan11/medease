@@ -238,6 +238,7 @@ Real conversations between a patient and the doctors they have booked with, repl
 Make the existing `chat` feature (UI only today) a real symptom-guidance assistant that points patients to the right specialist and lets them book. Full design in [chat.md](./chat.md#ai-health-assistant).
 
 - **Done when**: a signed-in patient describes symptoms, gets streamed answers with safety messaging, and is shown matching doctors from our directory.
+- **Status (10 December 2026)**: built (AI-01 to AI-05). Waiting on the AI Gateway: once ZDR is available on the account, check a real conversation and run `npm run ai:eval -- --live`.
 
 ## Later
 
@@ -245,4 +246,3 @@ Make the existing `chat` feature (UI only today) a real symptom-guidance assista
 - **Appointment reminders**: email before an appointment, on the same scheduled job as medicine reminders (item 1b).
 - **Medicines ordering**: cart, checkout and fulfilment; needs a payment provider decision.
 - **Contact form**: send through the existing mailer.
-- **Branding cleanup**: the chat UI still says "CareDoc"; rename to MedEase.
