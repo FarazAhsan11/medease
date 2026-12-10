@@ -23,10 +23,11 @@ import type { PatientAddress } from "@/features/addresses/lib/addresses";
 import { useFormAction } from "@/hooks/use-form-action";
 import { cities } from "@/lib/cities";
 import { initialFormState } from "@/lib/form-state";
+import { PhoneInput } from "@/components/shared/phone-input";
 
 const id = (field: string) => `address-${field}`;
 
-type TextField = "label" | "area" | "landmark" | "contactName" | "contactPhone";
+type TextField = "label" | "area" | "landmark" | "contactName";
 
 type AddressSheetProps = {
   // Edits this address; without it the sheet adds a new one.
@@ -165,11 +166,24 @@ export function AddressSheet({
           </FormSection>
           <FormSection title="Who to contact there">
             {input("contactName", "Name (optional)", { autoComplete: "name" })}
-            {input("contactPhone", "Phone", {
-              type: "tel",
-              autoComplete: "tel",
-              hint: "The collector calls this number before arriving.",
-            })}
+            <FormField
+              id={id("contactPhone")}
+              label="Phone"
+              hint="The collector calls this number before arriving."
+              error={fieldError("contactPhone")}
+            >
+              <PhoneInput
+                id={id("contactPhone")}
+                name="contactPhone"
+                defaultValue={values?.contactPhone}
+                autoComplete="tel"
+                required
+                {...fieldErrorProps(
+                  id("contactPhone"),
+                  fieldError("contactPhone"),
+                )}
+              />
+            </FormField>
           </FormSection>
           {address?.isDefault || first ? (
             <p className="text-sm text-muted-foreground">

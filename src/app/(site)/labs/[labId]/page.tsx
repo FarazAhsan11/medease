@@ -19,6 +19,7 @@ import { PublicBranchCard } from "@/features/lab-profile/components/public-branc
 import { getPublicAccreditations } from "@/features/lab-profile/data/lab-profile";
 import { getSiteUrl } from "@/lib/env.server";
 import { telHref } from "@/lib/format";
+import { formatPhone } from "@/lib/phone";
 
 // Read once for the metadata and the page.
 const getLab = cache(async (labId: string) =>
@@ -71,9 +72,7 @@ export default async function LabPage({ params }: PageProps<"/labs/[labId]">) {
         <div className="min-w-0 flex-1 space-y-3">
           <div>
             <h1 className="text-2xl font-semibold break-words">{lab.name}</h1>
-            <p className="text-sm text-muted-foreground">
-              Verified by MedEase
-            </p>
+            <p className="text-sm text-muted-foreground">Verified by MedEase</p>
           </div>
           {accreditations.length > 0 && (
             <AccreditationBadges accreditations={accreditations} />
@@ -86,7 +85,7 @@ export default async function LabPage({ params }: PageProps<"/labs/[labId]">) {
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <PhoneIcon className="size-4 shrink-0" aria-hidden />
             <a href={telHref(lab.phone)} className="hover:underline">
-              {lab.phone}
+              {formatPhone(lab.phone)}
             </a>
           </p>
         </div>

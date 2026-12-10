@@ -28,6 +28,7 @@ import {
   toWeekSchedule,
   type WeekSchedule,
 } from "@/lib/weekly-hours";
+import { PhoneInput } from "@/components/shared/phone-input";
 
 type BranchFormProps = {
   // Edits this branch; without it the form adds one.
@@ -140,12 +141,10 @@ export function BranchForm({ branch }: BranchFormProps) {
             hint="Leave blank to use your lab's main number."
             error={fieldError("phone")}
           >
-            <Input
+            <PhoneInput
               id="branch-phone"
               name="phone"
-              type="tel"
-              maxLength={20}
-              defaultValue={branch?.phone ?? ""}
+              defaultValue={branch?.phone}
               {...fieldErrorProps("branch-phone", fieldError("phone"))}
             />
           </FormField>

@@ -14,6 +14,7 @@ import {
 } from "@/features/lab-profile/lib/lab-profile";
 import { useFormAction } from "@/hooks/use-form-action";
 import { initialFormState } from "@/lib/form-state";
+import { PhoneInput } from "@/components/shared/phone-input";
 
 type LabDetailsFormProps = {
   details: LabDetails;
@@ -77,12 +78,10 @@ export function LabDetailsForm({ details, email }: LabDetailsFormProps) {
           label="Main phone"
           error={fieldError("phone")}
         >
-          <Input
+          <PhoneInput
             id="lab-phone"
             name="phone"
-            type="tel"
             defaultValue={details.phone}
-            maxLength={20}
             autoComplete="tel"
             {...fieldErrorProps("lab-phone", fieldError("phone"))}
           />

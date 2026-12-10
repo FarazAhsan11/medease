@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import type { LabBooking } from "@/features/lab-booking/lib/lab-bookings";
 import { mapsHref } from "@/features/lab-collections/lib/collections";
 import { telHref } from "@/lib/format";
+import { formatPhone } from "@/lib/phone";
 
 type CollectionAddressProps = {
   address: NonNullable<LabBooking["address"]>;
@@ -25,8 +26,8 @@ export function CollectionAddress({ address }: CollectionAddressProps) {
         )}
         <span className="mt-1 block text-xs text-muted-foreground">
           {address.contactName
-            ? `Ask for ${address.contactName} · ${address.contactPhone}`
-            : address.contactPhone}
+            ? `Ask for ${address.contactName} · ${formatPhone(address.contactPhone)}`
+            : formatPhone(address.contactPhone)}
         </span>
       </address>
       <div className="grid grid-cols-2 gap-2">

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { optionalPhoneSchema, phoneSchema } from "@/lib/phone";
+
 import {
   accreditationBodies,
   branchKinds,
@@ -18,12 +20,6 @@ const optionalId = z
   .transform((value) => value || null)
   .pipe(z.uuid().nullable());
 
-const phone = z
-  .string()
-  .trim()
-  .min(7, "Enter a phone number with the area code.")
-  .max(20, "That phone number is too long.");
-
 export const labDetailsSchema = z.object({
   name: z
     .string()
@@ -35,7 +31,7 @@ export const labDetailsSchema = z.object({
     .trim()
     .min(1, "Enter who patients and MedEase should ask for.")
     .max(120, "Use 120 characters or fewer."),
-  phone,
+  phone: phoneSchema,
   about: z
     .string()
     .trim()
@@ -63,11 +59,7 @@ export const branchSchema = z
       .min(1, "Enter the area or neighbourhood.")
       .max(80, "Use 80 characters or fewer."),
     city: z.enum(cities, "Choose a city from the list."),
-    phone: z
-      .string()
-      .trim()
-      .transform((value) => value || null)
-      .pipe(phone.nullable()),
+    phone: optionalPhoneSchema,
     coordinates: z
       .string()
       .transform((value, context) => {
@@ -75,7 +67,8 @@ export const branchSchema = z
         if (parsed === undefined) {
           context.addIssue({
             code: "custom",
-            message: "Paste them as latitude, longitude, like 31.5204, 74.3587.",
+            message:
+              "Paste them as latitude, longitude, like 31.5204, 74.3587.",
           });
           return z.NEVER;
         }

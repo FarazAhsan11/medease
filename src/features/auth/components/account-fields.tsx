@@ -1,6 +1,7 @@
 import { FormField, fieldErrorProps } from "@/components/shared/form-field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/features/auth/components/password-input";
+import { PhoneInput } from "@/components/shared/phone-input";
 
 type AccountFieldsProps = {
   idPrefix: string;
@@ -62,12 +63,10 @@ export function AccountFields({ idPrefix, fieldError }: AccountFieldsProps) {
         label="Phone number"
         error={fieldError("phone")}
       >
-        <Input
+        <PhoneInput
           id={ids.phone}
           name="phone"
-          type="tel"
           autoComplete="tel"
-          placeholder="+92 300 0000000"
           required
           {...fieldErrorProps(ids.phone, fieldError("phone"))}
         />

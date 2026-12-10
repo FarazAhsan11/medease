@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { phoneSchema } from "@/lib/phone";
+
 import {
   genders,
   specializations,
@@ -15,10 +17,7 @@ const text = (label: string, max: number) =>
 export const doctorProfileSchema = z.object({
   firstName: text("first name", 60),
   lastName: text("last name", 60),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^\+?[\d\s-]{7,20}$/, "Enter a valid phone number."),
+  phone: phoneSchema,
   age: z.coerce
     .number<string>()
     .int("Enter a whole number.")

@@ -22,6 +22,7 @@ import {
 } from "@/features/doctor-verification/lib/verification";
 import { requireAdmin } from "@/lib/auth/session";
 import { isOpenForReview, reviewDecisions } from "@/lib/verification";
+import { formatPhone } from "@/lib/phone";
 
 export const metadata: Metadata = {
   title: "Review doctor",
@@ -58,7 +59,7 @@ export default async function AdminDoctorReviewPage({
                   label: "Email confirmed",
                   value: review.emailConfirmed ? "Yes" : "No",
                 },
-                { label: "Phone", value: review.phone },
+                { label: "Phone", value: formatPhone(review.phone) },
                 { label: "Age", value: `${review.age} years` },
                 { label: "Gender", value: review.gender },
                 { label: "City", value: review.city ?? "Not set" },

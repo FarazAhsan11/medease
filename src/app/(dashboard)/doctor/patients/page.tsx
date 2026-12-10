@@ -8,6 +8,7 @@ import { listDoctorAppointments } from "@/features/appointments/data/appointment
 import { PatientsPanel } from "@/features/doctor-dashboard/components/patients-panel";
 import { summarizePatients } from "@/features/doctor-dashboard/lib/practice";
 import { requireRole } from "@/lib/auth/session";
+import { phoneMatches } from "@/lib/phone";
 
 export const metadata: Metadata = {
   title: "Patients",
@@ -22,10 +23,12 @@ export default async function DoctorPatientsPage({
 
   const patients = summarizePatients(await listDoctorAppointments(user.id));
   const filtered = query
-    ? patients.filter((patient) =>
-        [patient.name, patient.email, patient.phone ?? ""].some((value) =>
-          value.toLowerCase().includes(query),
-        ),
+    ? patients.filter(
+        (patient) =>
+          [patient.name, patient.email].some((value) =>
+            value.toLowerCase().includes(query),
+          ) ||
+          (patient.phone !== null && phoneMatches(patient.phone, query)),
       )
     : patients;
 

@@ -7,6 +7,7 @@ import { VerificationStatusBadge } from "@/components/shared/verification-status
 import { doctorRoutes } from "@/config/routes";
 import type { DoctorProfile } from "@/features/doctor-dashboard/data/doctor-profile";
 import { formatFee } from "@/lib/format";
+import { formatPhone } from "@/lib/phone";
 
 type ProfileDetailsProps = {
   profile: DoctorProfile;
@@ -46,7 +47,7 @@ export function ProfileDetails({ profile, email }: ProfileDetailsProps) {
       title: "Contact",
       items: [
         { label: "Email", value: email },
-        { label: "Phone", value: profile.phone },
+        { label: "Phone", value: formatPhone(profile.phone) },
       ],
     },
     {

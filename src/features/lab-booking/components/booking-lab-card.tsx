@@ -7,6 +7,7 @@ import { HomeCollectionSummary } from "@/features/lab-booking/components/home-co
 import type { BookingLab } from "@/features/lab-booking/data/booking-options";
 import type { CollectionArea } from "@/features/lab-booking/lib/lab-bookings";
 import { telHref } from "@/lib/format";
+import { formatPhone } from "@/lib/phone";
 
 type BookingLabCardProps = {
   lab: BookingLab;
@@ -38,7 +39,7 @@ export function BookingLabCard({ lab, areas, freeAbove }: BookingLabCardProps) {
         <li className="flex items-center gap-2">
           <PhoneIcon className="size-4 shrink-0" aria-hidden />
           <a href={telHref(lab.phone)} className="hover:underline">
-            {lab.phone}
+            {formatPhone(lab.phone)}
           </a>
         </li>
       </ul>

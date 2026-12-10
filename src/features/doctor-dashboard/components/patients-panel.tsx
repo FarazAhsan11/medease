@@ -14,6 +14,7 @@ import { doctorRoutes } from "@/config/routes";
 import type { PatientSummary } from "@/features/doctor-dashboard/lib/practice";
 import { formatDate, formatDateTime } from "@/lib/datetime";
 import { telHref } from "@/lib/format";
+import { formatPhone } from "@/lib/phone";
 
 type PatientsPanelProps = {
   patients: PatientSummary[];
@@ -68,7 +69,7 @@ export function PatientsPanel({ patients, searching }: PatientsPanelProps) {
                 className="flex min-w-0 items-center gap-2 text-primary hover:underline"
               >
                 <PhoneIcon className="size-4 shrink-0" aria-hidden />
-                {patient.phone}
+                {formatPhone(patient.phone)}
               </a>
             )}
           </div>

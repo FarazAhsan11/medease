@@ -113,7 +113,7 @@ async function createPatient() {
   const user = await createUser("patient");
   await db.query(
     `insert into public.patient_profiles (id, first_name, last_name, phone)
-     values ($1, 'Sql', 'Patient', '+92 300 0000000')`,
+     values ($1, 'Sql', 'Patient', '+923000000000')`,
     [user.id],
   );
   return user;
@@ -133,7 +133,7 @@ async function createDoctor({
        id, first_name, last_name, phone, age, gender, specialization,
        license_number, clinic_address, accepting_appointments,
        verification_status, photo_path, license_document_path, degree_path
-     ) values ($1, 'Sql', 'Doctor', '+92 300 0000000', 40, 'Other', $2, $2, $2,
+     ) values ($1, 'Sql', 'Doctor', '+923000000000', 40, 'Other', $2, $2, $2,
        $3, $4, $5, $6, $7)`,
     [
       user.id,
@@ -3306,7 +3306,7 @@ async function createLab({
     `insert into public.lab_profiles (
        id, lab_name, registration_number, contact_person, phone, address,
        verification_status, licensing_authority, license_document_path
-     ) values ($1, 'Sql Lab', 'PHC-1', 'Sql Person', '+92 300 0000000', 'Lahore', $2, $3, $4)`,
+     ) values ($1, 'Sql Lab', 'PHC-1', 'Sql Person', '+923000000000', 'Lahore', $2, $3, $4)`,
     [user.id, status, authority, license ? `${user.id}/license-1.pdf` : null],
   );
   // A listed lab has a branch open every day (LAB-14).
@@ -3535,7 +3535,7 @@ async function testLabVerification({ patient }) {
     "a lab doesn't edit its phone directly either",
     await as(
       lab,
-      `update public.lab_profiles set phone = '+92 300 1111111' where id = $1`,
+      `update public.lab_profiles set phone = '+923001111111' where id = $1`,
       [lab.id],
     ),
   );
@@ -4419,7 +4419,7 @@ async function testPatientAddresses({ patient, secondPatient }) {
     p_street_address: "House 21, Street 5",
     p_area: "G-10/2",
     p_city: "Islamabad",
-    p_contact_phone: "+92 300 1234567",
+    p_contact_phone: "+923001234567",
     p_landmark: "  ",
     ...fields,
   });
@@ -5065,7 +5065,7 @@ async function testLabBooking({ patient, secondPatient }) {
         p_street_address: "House 1, Street 2",
         p_area: "Model Town",
         p_city: city,
-        p_contact_phone: "+92 300 1234567",
+        p_contact_phone: "+923001234567",
       }),
     );
   const lahoreHome = await address(patient, "Lahore");
@@ -5350,7 +5350,7 @@ async function testLabBooking({ patient, secondPatient }) {
     homeRow?.collection === "home" &&
       homeRow.city === "Lahore" &&
       homeRow.street_address === "House 1, Street 2" &&
-      homeRow.contact_phone === "+92 300 1234567" &&
+      homeRow.contact_phone === "+923001234567" &&
       homeRow.collection_fee === 300 &&
       homeRow.total === 1200 &&
       homeRow.care_recipient_relation === "self" &&
@@ -6539,7 +6539,7 @@ async function testPatientProfile({ patient, secondPatient }) {
   const profile = {
     p_first_name: "  Ali  ",
     p_last_name: "Raza",
-    p_phone: "+92 300 1234567",
+    p_phone: "+923001234567",
     p_date_of_birth: "1990-05-01",
     p_gender: "Male",
     p_blood_group: "B+",
@@ -6550,7 +6550,7 @@ async function testPatientProfile({ patient, secondPatient }) {
     p_current_medicines: [],
     p_home_address: " House 12, Lahore ",
     p_emergency_contact_name: "Sara Raza",
-    p_emergency_contact_phone: "+92 301 7654321",
+    p_emergency_contact_phone: "+923017654321",
   };
   const save = (caller, fields = {}) =>
     rpc(caller, "save_patient_profile", { ...profile, ...fields });
@@ -6702,21 +6702,21 @@ async function testUpgrade() {
     `insert into public.doctor_profiles (
        id, first_name, last_name, phone, age, gender, specialization,
        license_number, clinic_address
-     ) values ($1, 'Old', 'Doctor', '+92 300 0000000', 40, 'Other', 'x', 'x', 'x')`,
+     ) values ($1, 'Old', 'Doctor', '+923000000000', 40, 'Other', 'x', 'x', 'x')`,
     [doctorId],
   );
 
   const withProfile = await addUser("patient");
   await run(
     `insert into public.patient_profiles (id, first_name, last_name, phone)
-     values ($1, 'Old', 'Patient', '+92 300 0000000')`,
+     values ($1, 'Old', 'Patient', '+923000000000')`,
     [withProfile],
   );
   const noProfile = await addUser("patient");
   const neverBooked = await addUser("patient");
   await run(
     `insert into public.patient_profiles (id, first_name, last_name, phone)
-     values ($1, 'Never', 'Booked', '+92 300 0000000')`,
+     values ($1, 'Never', 'Booked', '+923000000000')`,
     [neverBooked],
   );
 
@@ -6746,7 +6746,7 @@ async function testUpgrade() {
   const labId = await addUser("lab");
   await run(
     `insert into public.lab_profiles (id, lab_name, registration_number, contact_person, phone, address)
-     values ($1, 'Old Lab', 'x', 'x', '+92 300 0000000', 'x')`,
+     values ($1, 'Old Lab', 'x', 'x', '+923000000000', 'x')`,
     [labId],
   );
 
@@ -6961,7 +6961,7 @@ async function testSecondFactor({ patient, secondPatient }) {
     await rpc(secondPatient, "save_patient_profile", {
       p_first_name: "Blocked",
       p_last_name: "Patient",
-      p_phone: "+92 300 0000000",
+      p_phone: "+923000000000",
     }),
   );
   check(
@@ -9076,7 +9076,7 @@ async function testLabPayments() {
         p_street_address: "House 1, Street 2",
         p_area: "Model Town",
         p_city: "Lahore",
-        p_contact_phone: "+92 300 1234567",
+        p_contact_phone: "+923001234567",
       }),
     );
   const homeAddress = await address(patient);
@@ -10415,12 +10415,12 @@ async function testLabCollectors({ patient }) {
            (now() at time zone 'Asia/Karachi')::date,
            case when $5 = 'home' then now() + interval '1 hour' end,
            case when $5 = 'home' then now() + interval '2 hours' end,
-           'Sql Lab', 'Lahore', '+92 300 0000000', 'Sql Patient', 'Sql Patient',
+           'Sql Lab', 'Lahore', '+923000000000', 'Sql Patient', 'Sql Patient',
            'self',
            case when $5 = 'home' then 'House 1' end,
            case when $5 = 'home' then 'Model Town' end,
            case when $5 = 'home' then 'Lahore' end,
-           case when $5 = 'home' then '+92 300 1234567' end,
+           case when $5 = 'home' then '+923001234567' end,
            1000, 1000, now()
          ) returning id`,
         [patient.id, selfId, labUser.id, status, collection],
@@ -10823,6 +10823,94 @@ async function testLabCollectors({ patient }) {
   check("it's unassigned", (await assignment(openId)) === undefined);
 }
 
+async function testPhoneNumbers() {
+  section("Phone numbers in international format (FIX-17)");
+
+  const convert = async (value) =>
+    (await db.query(`select private.to_e164($1) as e164`, [value])).rows[0]
+      .e164;
+  for (const [typed, expected] of [
+    ["+92 300 1234567", "+923001234567"],
+    ["0300-1234567", "+923001234567"],
+    ["0092 300 1234567", "+923001234567"],
+    ["923001234567", "+923001234567"],
+    ["3001234567", "+923001234567"],
+    ["(042) 1234567", "+92421234567"],
+    ["+1 (650) 555-1234", "+16505551234"],
+    ["12345", null],
+    ["+0123456789", null],
+    ["", null],
+  ]) {
+    check(
+      `old "${typed}" becomes ${expected ?? "nothing"}`,
+      (await convert(typed)) === expected,
+    );
+  }
+  denied(
+    "app users can't call the converter",
+    await as(await createPatient(), `select private.to_e164('0300 1234567')`),
+  );
+
+  const patient = await createPatient();
+  await db.query(
+    `update public.patient_profiles
+     set phone = '0300 1234567', emergency_contact_phone = '+92 301 7654321'
+     where id = $1`,
+    [patient.id],
+  );
+  const stored = (
+    await db.query(
+      `select phone, emergency_contact_phone from public.patient_profiles
+       where id = $1`,
+      [patient.id],
+    )
+  ).rows[0];
+  check(
+    "a number from an older client is saved in E.164",
+    stored.phone === "+923001234567" &&
+      stored.emergency_contact_phone === "+923017654321",
+  );
+  const write = (sql, params) =>
+    db
+      .query(sql, params)
+      .then(() => true)
+      .catch(() => false);
+  check(
+    "a number that can't be read is refused",
+    !(await write(
+      `update public.patient_profiles set phone = '12345' where id = $1`,
+      [patient.id],
+    )),
+  );
+  const doctor = await createDoctor();
+  check(
+    "so is a doctor's",
+    !(await write(
+      `update public.doctor_profiles set phone = 'call me' where id = $1`,
+      [doctor.id],
+    )),
+  );
+  const address = await rpc(patient, "save_patient_address", {
+    p_id: null,
+    p_label: "Home",
+    p_street_address: "House 1",
+    p_area: "Gulberg",
+    p_city: "Lahore",
+    p_landmark: null,
+    p_contact_name: null,
+    p_contact_phone: "0300-1234567",
+    p_is_default: true,
+  });
+  succeeded("an address saves with a local number", address);
+  const addressPhone = (
+    await db.query(
+      `select contact_phone from public.patient_addresses where account_id = $1`,
+      [patient.id],
+    )
+  ).rows[0]?.contact_phone;
+  check("and stores it in E.164", addressPhone === "+923001234567");
+}
+
 async function testConsents() {
   section("Consent records (AUTH-03, CMPL-02, PRV-02)");
 
@@ -11132,12 +11220,12 @@ async function testLabSamples({ patient, secondPatient }) {
            (now() at time zone 'Asia/Karachi')::date,
            case when $5 = 'home' then now() + interval '1 hour' end,
            case when $5 = 'home' then now() + interval '2 hours' end,
-           'Sql Lab', 'Lahore', '+92 300 0000000', 'Sql Patient', 'Sql Patient',
+           'Sql Lab', 'Lahore', '+923000000000', 'Sql Patient', 'Sql Patient',
            'self',
            case when $5 = 'home' then 'House 1' end,
            case when $5 = 'home' then 'Model Town' end,
            case when $5 = 'home' then 'Lahore' end,
-           case when $5 = 'home' then '+92 300 1234567' end,
+           case when $5 = 'home' then '+923001234567' end,
            1000, 1000, now()
          ) returning id`,
         [person.id, await selfOf(person), labUser.id, status, collection],
@@ -11626,7 +11714,7 @@ async function testLabReportSignOff({ patient, secondPatient }) {
          ) values (
            gen_random_uuid(), $1, $2, $3, 'processing', 'lab',
            (now() at time zone 'Asia/Karachi')::date, 'Sql Lab', 'Lahore',
-           '+92 300 0000000', 'Sql Patient', 'Sql Patient', 'self', 1000, 1000, now()
+           '+923000000000', 'Sql Patient', 'Sql Patient', 'self', 1000, 1000, now()
          ) returning id`,
         [patient.id, selfId, lab.id],
       )
@@ -12457,12 +12545,12 @@ async function testLabCollectorDay({ patient }) {
            (now() at time zone 'Asia/Karachi')::date + $7::int,
            case when $5 = 'home' then now() + make_interval(days => $7::int, hours => 1) end,
            case when $5 = 'home' then now() + make_interval(days => $7::int, hours => 2) end,
-           'Sql Lab', 'Lahore', '+92 300 0000000', 'Sql Patient', 'Sql Patient',
+           'Sql Lab', 'Lahore', '+923000000000', 'Sql Patient', 'Sql Patient',
            'self',
            case when $5 = 'home' then 'House 1' end,
            case when $5 = 'home' then 'Model Town' end,
            case when $5 = 'home' then 'Lahore' end,
-           case when $5 = 'home' then '+92 300 1234567' end,
+           case when $5 = 'home' then '+923001234567' end,
            1200, 1200, now(),
            case when $6 then 'online' else 'cash' end,
            case when $6 then 'paid' else 'unpaid' end,
@@ -12999,12 +13087,12 @@ async function testLabOverview({ patient }) {
            (now() at time zone 'Asia/Karachi')::date + $6::int,
            case when $5 = 'home' then now() + make_interval(days => $6::int, hours => 1) end,
            case when $5 = 'home' then now() + make_interval(days => $6::int, hours => 2) end,
-           'Sql Lab', 'Lahore', '+92 300 0000000', 'Sql Patient', 'Sql Patient',
+           'Sql Lab', 'Lahore', '+923000000000', 'Sql Patient', 'Sql Patient',
            'self',
            case when $5 = 'home' then 'House 1' end,
            case when $5 = 'home' then 'Model Town' end,
            case when $5 = 'home' then 'Lahore' end,
-           case when $5 = 'home' then '+92 300 1234567' end,
+           case when $5 = 'home' then '+923001234567' end,
            1200, 1200, case when $7 then now() end,
            case when $7 then 'cash' else 'online' end, 'unpaid',
            case when $7 then null else now() + interval '15 minutes' end
@@ -13741,7 +13829,7 @@ async function testLabProfile({ patient }) {
     rpc(caller, "save_lab_details", {
       p_lab_name: "Sql Lab",
       p_contact_person: "Sql Person",
-      p_phone: "+92 300 2222222",
+      p_phone: "+923002222222",
       p_about: "Open since 1990.",
       ...fields,
     });
@@ -13756,7 +13844,7 @@ async function testLabProfile({ patient }) {
   const saved = await labRow(lab.id);
   check(
     "the phone and about are stored",
-    saved.phone === "+92 300 2222222" && saved.about === "Open since 1990.",
+    saved.phone === "+923002222222" && saved.about === "Open since 1990.",
   );
   refused(
     "an approved lab can't rename itself",
@@ -13781,7 +13869,7 @@ async function testLabProfile({ patient }) {
     "nobody edits the profile directly",
     await as(
       lab,
-      `update public.lab_profiles set phone = '+92 300 1111111' where id = $1`,
+      `update public.lab_profiles set phone = '+923001111111' where id = $1`,
       [lab.id],
     ),
   );
@@ -13999,7 +14087,7 @@ async function testLabProfile({ patient }) {
   const second = idOf(
     await branch(lab, {
       p_name: "DHA",
-      p_phone: "+92 42 1234567",
+      p_phone: "+92421234567",
       p_ranges: week("09:00", "17:00", [weekdayOf(openDay)]),
     }),
   );
@@ -14028,7 +14116,7 @@ async function testLabProfile({ patient }) {
     "a visit at the chosen branch keeps its name, address and phone",
     secondRow?.branch_name === "DHA" &&
       secondRow.lab_address === "12 Main Boulevard, Gulberg III, Lahore" &&
-      secondRow.lab_phone === "+92 42 1234567",
+      secondRow.lab_phone === "+92421234567",
   );
   refused(
     "moving it to a day the branch is closed is refused",
@@ -14335,6 +14423,7 @@ try {
   await testDocumentVerification(await freshPatients());
   await testLabReportVerification(await freshPatients());
   await testLabProfile(await freshPatients());
+  await testPhoneNumbers();
   await testConsents();
   await testUpgrade();
   await testReminderUpgrade();

@@ -1,12 +1,12 @@
 import { z } from "zod";
 
 import { MAX_STREET_ADDRESS } from "@/features/addresses/lib/addresses";
-import { phoneSchema } from "@/features/auth/schemas/sign-up";
 import {
   optionalText,
   requiredText,
 } from "@/features/medical-profile/schemas/medical-profile";
 import { cities } from "@/lib/cities";
+import { phoneSchema } from "@/lib/phone";
 
 // Limits match the checks on patient_addresses.
 export const addressSchema = z.object({
@@ -26,12 +26,7 @@ export const addressSchema = z.object({
   city: z.enum(cities, "Select a city."),
   landmark: optionalText(120),
   contactName: optionalText(80),
-  // A pasted number can carry tabs or non-breaking spaces; the database takes
-  // plain spaces only.
-  contactPhone: z
-    .string()
-    .transform((value) => value.replace(/\s+/g, " "))
-    .pipe(phoneSchema),
+  contactPhone: phoneSchema,
   isDefault: z
     .literal("on")
     .optional()

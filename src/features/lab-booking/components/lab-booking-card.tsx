@@ -18,6 +18,7 @@ import { LabReportLink } from "@/features/lab-reports/components/lab-report-link
 import { ReportCorrectionNote } from "@/features/lab-reports/components/report-correction-note";
 import { ReportSignerNote } from "@/features/lab-reports/components/report-signer-note";
 import { formatFee, telHref } from "@/lib/format";
+import { formatPhone } from "@/lib/phone";
 
 type LabBookingCardProps = {
   booking: LabBooking;
@@ -82,7 +83,7 @@ export function LabBookingCard({
         <li className="flex items-center gap-1.5">
           <PhoneIcon className="size-3.5" aria-hidden />
           <a href={telHref(booking.labPhone)} className="hover:text-foreground">
-            {booking.labPhone}
+            {formatPhone(booking.labPhone)}
           </a>
         </li>
         <li className="font-medium text-foreground">

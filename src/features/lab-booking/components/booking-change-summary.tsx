@@ -8,6 +8,7 @@ import {
   type LabBooking,
 } from "@/features/lab-booking/lib/lab-bookings";
 import { telHref } from "@/lib/format";
+import { formatPhone } from "@/lib/phone";
 
 type BookingChangeSummaryProps = {
   booking: LabBooking;
@@ -46,7 +47,7 @@ export function BookingChangeSummary({ booking }: BookingChangeSummaryProps) {
         <li className="flex items-center gap-1.5">
           <PhoneIcon className="size-3.5" aria-hidden />
           <a href={telHref(booking.labPhone)} className="hover:text-foreground">
-            {booking.labPhone}
+            {formatPhone(booking.labPhone)}
           </a>
         </li>
       </ul>

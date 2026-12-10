@@ -16,6 +16,7 @@ import { savePatientProfile } from "@/features/settings/actions/save-patient-pro
 import type { PatientProfile } from "@/features/settings/data/patient-profile";
 import { useFormAction } from "@/hooks/use-form-action";
 import { initialFormState } from "@/lib/form-state";
+import { PhoneInput } from "@/components/shared/phone-input";
 
 type PersonalInfoFormProps = {
   profile: PatientProfile;
@@ -41,6 +42,25 @@ export function PersonalInfoForm({ profile }: PersonalInfoFormProps) {
           defaultValue={String(profile[name] ?? "")}
           {...fieldErrorProps(id, fieldError(name))}
           {...props}
+        />
+      </FormField>
+    );
+  };
+
+  const phone = (
+    name: "phone" | "emergencyContactPhone",
+    label: string,
+    autoComplete: string,
+  ) => {
+    const id = `patient-${name}`;
+    return (
+      <FormField id={id} label={label} error={fieldError(name)}>
+        <PhoneInput
+          id={id}
+          name={name}
+          defaultValue={profile[name]}
+          autoComplete={autoComplete}
+          {...fieldErrorProps(id, fieldError(name))}
         />
       </FormField>
     );
@@ -74,7 +94,7 @@ export function PersonalInfoForm({ profile }: PersonalInfoFormProps) {
               className="bg-muted"
             />
           </FormField>
-          {input("phone", "Phone", { type: "tel", autoComplete: "tel" })}
+          {phone("phone", "Phone", "tel")}
           {input("dateOfBirth", "Date of birth", {
             type: "date",
             autoComplete: "bday",
@@ -120,10 +140,7 @@ export function PersonalInfoForm({ profile }: PersonalInfoFormProps) {
         <div className="border-t pt-5">
           <FormSection title="Emergency contact">
             {input("emergencyContactName", "Name", { autoComplete: "off" })}
-            {input("emergencyContactPhone", "Phone", {
-              type: "tel",
-              autoComplete: "off",
-            })}
+            {phone("emergencyContactPhone", "Phone", "off")}
           </FormSection>
         </div>
 

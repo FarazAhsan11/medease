@@ -27,6 +27,7 @@ import {
 import { requireAdmin } from "@/lib/auth/session";
 import { toDateKey } from "@/lib/datetime";
 import { isOpenForReview, reviewDecisions } from "@/lib/verification";
+import { formatPhone } from "@/lib/phone";
 
 export const metadata: Metadata = {
   title: "Review lab",
@@ -69,7 +70,7 @@ export default async function AdminLabReviewPage({
                   value: review.emailConfirmed ? "Yes" : "No",
                 },
                 { label: "Contact person", value: review.contactPerson },
-                { label: "Phone", value: review.phone },
+                { label: "Phone", value: formatPhone(review.phone) },
                 { label: "Address", value: review.address },
                 {
                   label: "Services",

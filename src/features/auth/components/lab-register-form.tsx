@@ -15,6 +15,7 @@ import { requiredConsents } from "@/features/consent/lib/consent-documents";
 import type { SignUpState } from "@/features/auth/schemas/sign-up";
 import { useFormAction } from "@/hooks/use-form-action";
 import { initialFormState } from "@/lib/form-state";
+import { PhoneInput } from "@/components/shared/phone-input";
 
 export function LabRegisterForm() {
   const { state, pending, onSubmit, fieldError } = useFormAction<SignUpState>(
@@ -96,10 +97,9 @@ export function LabRegisterForm() {
           label="Phone number"
           error={fieldError("phone")}
         >
-          <Input
+          <PhoneInput
             id="lab-phone"
             name="phone"
-            type="tel"
             autoComplete="tel"
             required
             {...fieldErrorProps("lab-phone", fieldError("phone"))}

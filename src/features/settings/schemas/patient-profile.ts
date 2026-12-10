@@ -1,12 +1,12 @@
 import { z } from "zod";
 
-import { phoneSchema } from "@/features/auth/schemas/sign-up";
 import {
   birthDateSchema,
   medicalProfileShape,
   optionalText,
   requiredText,
 } from "@/features/medical-profile/schemas/medical-profile";
+import { optionalPhoneSchema, phoneSchema } from "@/lib/phone";
 
 export const patientProfileSchema = z.object({
   firstName: requiredText("Enter your first name.", 60),
@@ -20,9 +20,5 @@ export const patientProfileSchema = z.object({
   ...medicalProfileShape,
   homeAddress: optionalText(300),
   emergencyContactName: optionalText(120),
-  emergencyContactPhone: z
-    .string()
-    .trim()
-    .transform((value) => value || null)
-    .pipe(phoneSchema.nullable()),
+  emergencyContactPhone: optionalPhoneSchema,
 });

@@ -8,6 +8,7 @@ import {
   type LabBranch,
 } from "@/features/lab-profile/lib/lab-profile";
 import { telHref } from "@/lib/format";
+import { formatPhone } from "@/lib/phone";
 
 type PublicBranchCardProps = {
   branch: LabBranch;
@@ -36,7 +37,7 @@ export function PublicBranchCard({ branch, labPhone }: PublicBranchCardProps) {
           <li className="flex items-center gap-2">
             <PhoneIcon className="size-4 shrink-0" aria-hidden />
             <a href={telHref(phone)} className="hover:underline">
-              {phone}
+              {formatPhone(phone)}
             </a>
           </li>
           <li className="flex items-center gap-2">

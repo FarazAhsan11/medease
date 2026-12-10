@@ -20,6 +20,7 @@ import { updateDoctorProfile } from "@/features/doctor-dashboard/actions/update-
 import type { DoctorProfile } from "@/features/doctor-dashboard/data/doctor-profile";
 import { useFormAction } from "@/hooks/use-form-action";
 import { initialFormState } from "@/lib/form-state";
+import { PhoneInput } from "@/components/shared/phone-input";
 
 type ProfileEditFormProps = {
   profile: DoctorProfile;
@@ -65,7 +66,15 @@ export function ProfileEditForm({ profile, onDone }: ProfileEditFormProps) {
       >
         {field("firstName", "First name", { autoComplete: "given-name" })}
         {field("lastName", "Last name", { autoComplete: "family-name" })}
-        {field("phone", "Phone", { type: "tel", autoComplete: "tel" })}
+        <FormField id="profile-phone" label="Phone" error={fieldError("phone")}>
+          <PhoneInput
+            id="profile-phone"
+            name="phone"
+            defaultValue={profile.phone}
+            autoComplete="tel"
+            {...fieldErrorProps("profile-phone", fieldError("phone"))}
+          />
+        </FormField>
         {field("age", "Age", { type: "number", min: 21, max: 100 })}
         <FormField
           id="profile-gender"

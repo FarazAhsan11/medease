@@ -5,6 +5,7 @@ import { UserAvatar } from "@/components/shared/user-avatar";
 import type { PatientChart } from "@/features/patient-chart/data/patient-chart";
 import { formatDate, formatDateTime } from "@/lib/datetime";
 import { telHref } from "@/lib/format";
+import { formatPhone } from "@/lib/phone";
 
 export function ChartHeader({ chart }: { chart: PatientChart }) {
   const { patient, firstVisit, nextVisit, completedVisits } = chart;
@@ -30,7 +31,7 @@ export function ChartHeader({ chart }: { chart: PatientChart }) {
               className="flex min-w-0 items-center gap-2 text-primary hover:underline"
             >
               <PhoneIcon className="size-4 shrink-0" aria-hidden />
-              {patient.phone}
+              {formatPhone(patient.phone)}
             </a>
           )}
         </div>

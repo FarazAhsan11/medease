@@ -12,14 +12,10 @@ import {
   telemedicineConsentField,
 } from "@/features/consent/schemas/consent";
 import type { FormState } from "@/lib/form-state";
+import { phoneSchema } from "@/lib/phone";
 
 const requiredText = (message: string, max: number) =>
   z.string().trim().min(1, message).max(max, `Use ${max} characters or fewer.`);
-
-export const phoneSchema = z
-  .string()
-  .trim()
-  .regex(/^\+?[\d\s-]{7,20}$/, "Enter a valid phone number.");
 
 const accountSchema = z.object({
   firstName: requiredText("Enter your first name.", 60),

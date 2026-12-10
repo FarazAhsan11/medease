@@ -166,7 +166,7 @@ async function createDoctor({
     id: user.id,
     first_name: "Db",
     last_name: "Test",
-    phone: "+92 300 0000000",
+    phone: "+923000000000",
     age: 40,
     gender: "Other",
     specialization: TAG,

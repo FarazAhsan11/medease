@@ -18,6 +18,7 @@ import {
 import type { LabMemberRole } from "@/features/lab-staff/lib/lab-permissions";
 import { formatTime } from "@/lib/datetime";
 import { formatFee, telHref } from "@/lib/format";
+import { formatPhone } from "@/lib/phone";
 
 type LabBookingEntryProps = {
   booking: LabBooking;
@@ -64,7 +65,7 @@ export function LabBookingEntry({
               className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
             >
               <PhoneIcon className="size-3.5" aria-hidden />
-              {phone}
+              {formatPhone(phone)}
             </a>
           )}
         </div>

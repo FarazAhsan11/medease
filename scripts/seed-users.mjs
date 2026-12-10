@@ -48,7 +48,7 @@ const doctors = [
     profile: {
       first_name: "Ayesha",
       last_name: "Siddiqui",
-      phone: "+92 300 4815162",
+      phone: "+923004815162",
       age: 41,
       gender: "Female",
       specialization: "Cardiologist",
@@ -72,7 +72,7 @@ const doctors = [
     profile: {
       first_name: "Hamza",
       last_name: "Qureshi",
-      phone: "+92 321 7788990",
+      phone: "+923217788990",
       age: 35,
       gender: "Male",
       specialization: "Dermatologist",
@@ -95,7 +95,7 @@ const doctors = [
     profile: {
       first_name: "Mariam",
       last_name: "Farooq",
-      phone: "+92 333 5566771",
+      phone: "+923335566771",
       age: 38,
       gender: "Female",
       specialization: "Pediatrician",
@@ -131,7 +131,7 @@ const accounts = [
     role: "patient",
     fullName: "Ali Raza",
     table: "patient_profiles",
-    profile: { first_name: "Ali", last_name: "Raza", phone: "+92 300 1234567" },
+    profile: { first_name: "Ali", last_name: "Raza", phone: "+923001234567" },
   },
   {
     email: "lab@medease.com",
@@ -142,7 +142,7 @@ const accounts = [
       lab_name: "CityCare Diagnostics",
       registration_number: "LAB-10293",
       contact_person: "Imran Sheikh",
-      phone: "+92 51 2345678",
+      phone: "+92512345678",
       address: "Plot 7, Jinnah Avenue, Blue Area, Islamabad",
       services: ["Home sample collection", "Online reports"],
       // Like the demo doctors, skips the review queue.

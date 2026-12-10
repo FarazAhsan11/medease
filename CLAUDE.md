@@ -76,6 +76,7 @@ Requirements, plan and progress: `docs/srs.md`. When work builds or fixes a requ
 - Use the theme tokens in `globals.css` (`bg-primary`, `bg-card`, `text-muted-foreground`, `bg-success-soft`), never hex colors. Add a token when a new color is needed.
 - Keep the type scale restrained: page titles `text-2xl`/`text-3xl font-semibold`, card titles `text-sm`/`text-base font-semibold`, body `text-sm`. Support mobile.
 - Patient data is sensitive: never log it, put it in URLs, or store it client-side. Enforce auth on the server.
+- Phone numbers are stored in E.164 (`+923001234567`), checked by the database. Phone fields use `PhoneInput` (country picker); parse with `phoneSchema` / `optionalPhoneSchema` and show numbers with `formatPhone` (`src/lib/phone.ts`, server only). Design: `docs/phone-numbers.md`.
 - Emails go to the account's current address, read by the database function as it answers (`private.account_email`, FIX-11). Addresses copied onto records, such as `appointments.patient_email`, are history: never send to them.
 - Emails, calendar files and flash messages never carry the doctor's name or specialty, a visit or cancellation reason, a diagnosis or medicines; subjects and inbox previews name no one. Link to the app, where details sit behind sign-in.
 - Commit messages: short, imperative, no co-author or tool attribution lines.
