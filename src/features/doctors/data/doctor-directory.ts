@@ -26,6 +26,8 @@ export type DirectoryDoctor = {
   experienceYears: number;
   consultationFee: number;
   slotMinutes: number;
+  // How many days ahead patients can book (FIX-10).
+  bookingHorizonDays: number;
   timezone: string;
   acceptingAppointments: boolean;
   hasSchedule: boolean;
@@ -53,6 +55,7 @@ type DoctorRow = {
   experience_years: number;
   consultation_fee: number;
   slot_minutes: number;
+  booking_horizon_days: number;
   timezone: string;
   accepting_appointments: boolean;
   has_schedule: boolean;
@@ -60,7 +63,7 @@ type DoctorRow = {
 };
 
 const COLUMNS =
-  "id, full_name, gender, specialization, city, clinic_address, bio, experience_years, consultation_fee, slot_minutes, timezone, accepting_appointments, has_schedule, license_number";
+  "id, full_name, gender, specialization, city, clinic_address, bio, experience_years, consultation_fee, slot_minutes, booking_horizon_days, timezone, accepting_appointments, has_schedule, license_number";
 
 function toDoctor(row: DoctorRow): DirectoryDoctor {
   return {
@@ -74,6 +77,7 @@ function toDoctor(row: DoctorRow): DirectoryDoctor {
     experienceYears: row.experience_years,
     consultationFee: row.consultation_fee,
     slotMinutes: row.slot_minutes,
+    bookingHorizonDays: row.booking_horizon_days,
     timezone: row.timezone,
     acceptingAppointments: row.accepting_appointments,
     hasSchedule: row.has_schedule,

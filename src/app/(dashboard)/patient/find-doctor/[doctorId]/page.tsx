@@ -66,7 +66,9 @@ export default async function PatientBookDoctorPage({
             icon={CalendarOffIcon}
             title={
               doctor.acceptingAppointments
-                ? "No open slots in the next two weeks"
+                ? doctor.bookingHorizonDays === 1
+                  ? "No open slots today"
+                  : `No open slots in the next ${doctor.bookingHorizonDays} days`
                 : `${doctor.fullName} isn't taking bookings right now`
             }
             description="Check back soon, or find another doctor with the same specialty."

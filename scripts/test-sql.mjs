@@ -363,6 +363,85 @@ async function testBooking({ patient, secondPatient, thirdPatient }) {
     "not_accepting",
   );
 
+  section("One booking horizon (FIX-10)");
+  const farDoctor = await createDoctor();
+  // Days from the doctor's today to their last slot, and how many days have slots.
+  const reach = async (days) =>
+    (
+      await db.query(
+        `select max((s.starts_at at time zone d.timezone)::date
+                  - (now() at time zone d.timezone)::date) as last_day
+         from public.get_doctor_slots($1, $2) s, public.doctor_profiles d
+         where d.id = $1`,
+        [farDoctor.id, days],
+      )
+    ).rows[0].last_day;
+  const localNine = async (dayOffset) =>
+    (
+      await db.query(
+        `select (((now() at time zone timezone)::date + $2::int) + time '09:00')
+                  at time zone timezone as at
+         from public.doctor_profiles where id = $1`,
+        [farDoctor.id, dayOffset],
+      )
+    ).rows[0].at;
+
+  const { data: listedHorizon } = await as(
+    null,
+    `select booking_horizon_days from public.doctor_directory where id = $1`,
+    [farDoctor.id],
+  );
+  check(
+    "the directory shows a 14-day horizon by default",
+    listedHorizon?.[0]?.booking_horizon_days === 14,
+  );
+  check("slots run to the horizon's last day", (await reach(null)) === 13);
+  check(
+    "asking for more days than the horizon gets the horizon",
+    (await reach(30)) === 13,
+  );
+  check("asking for fewer days gets fewer", (await reach(3)) === 2);
+  refused(
+    "a slot past the horizon can't be booked",
+    await book(secondPatient, farDoctor.id, await localNine(20)),
+    "slot_unavailable",
+  );
+
+  await db.query(
+    `update public.doctor_profiles set booking_horizon_days = 30 where id = $1`,
+    [farDoctor.id],
+  );
+  check("a longer horizon shows more days", (await reach(null)) === 29);
+  succeeded(
+    "and a slot inside it can be booked",
+    await book(secondPatient, farDoctor.id, await localNine(20)),
+  );
+
+  for (const days of [0, 61]) {
+    const outOfRange = await db
+      .query(
+        `update public.doctor_profiles set booking_horizon_days = $2 where id = $1`,
+        [farDoctor.id, days],
+      )
+      .then(
+        () => "",
+        (error) => error.message,
+      );
+    check(
+      `a horizon of ${days} days is refused`,
+      outOfRange.includes("doctor_profiles_booking_horizon_days_check"),
+      outOfRange,
+    );
+  }
+  denied(
+    "a doctor can't change their horizon directly yet",
+    await as(
+      farDoctor,
+      `update public.doctor_profiles set booking_horizon_days = 60 where id = $1`,
+      [farDoctor.id],
+    ),
+  );
+
   denied(
     "a patient can't write an appointment directly",
     await as(
