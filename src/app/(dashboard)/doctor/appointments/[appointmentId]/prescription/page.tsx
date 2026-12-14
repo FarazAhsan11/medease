@@ -8,6 +8,7 @@ import { getAppointment } from "@/features/appointments/data/appointments";
 import { PrescriptionWorkspace } from "@/features/prescriptions/components/prescription-workspace";
 import { getMedicalProfile } from "@/features/medical-profile/data/medical-profiles";
 import { listAppointmentPrescriptions } from "@/features/prescriptions/data/prescriptions";
+import { getSignatureLink } from "@/features/prescriptions/data/signature-link";
 import { requireRole } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
@@ -26,6 +27,9 @@ export default async function DoctorPrescriptionPage({
     listAppointmentPrescriptions(appointment.id),
     getMedicalProfile(appointment.careRecipientId),
   ]);
+  const signatureUrl = await getSignatureLink(
+    prescriptions.find((item) => item.status === "active"),
+  );
 
   return (
     <>
@@ -42,6 +46,7 @@ export default async function DoctorPrescriptionPage({
         appointment={appointment}
         prescriptions={prescriptions}
         profile={profile}
+        signatureUrl={signatureUrl}
       />
     </>
   );

@@ -8,9 +8,11 @@ import { DetailList } from "@/components/shared/detail-list";
 import { DocumentLink } from "@/components/shared/document-link";
 import { PanelCard } from "@/components/shared/panel-card";
 import { ReviewDecisionDialog } from "@/components/shared/review-decision-dialog";
+import { SignatureImage } from "@/components/shared/signature-image";
 import { VerificationStatusBadge } from "@/components/shared/verification-status-badge";
 import { adminRoutes } from "@/config/routes";
 import { reviewDoctor } from "@/features/doctor-verification/actions/review-doctor";
+import { reviewSignature } from "@/features/doctor-verification/actions/review-signature";
 import {
   getDocumentLinks,
   getDoctorReview,
@@ -19,6 +21,8 @@ import {
   doctorReviewCopy,
   hasAllDocuments,
   PMDC_REGISTER_URL,
+  signatureDecisions,
+  signatureReviewCopy,
 } from "@/features/doctor-verification/lib/verification";
 import { requireAdmin } from "@/lib/auth/session";
 import { isOpenForReview, reviewDecisions } from "@/lib/verification";
@@ -39,6 +43,11 @@ export default async function AdminDoctorReviewPage({
 
   const links = await getDocumentLinks(review);
   const canApprove = review.emailConfirmed && hasAllDocuments(review.documents);
+  const approved = review.status === "approved";
+  // Before approval the newest signature is checked with the documents.
+  const signatureToCheck = approved
+    ? links.signature
+    : (links.pendingSignature ?? links.signature);
 
   return (
     <>
@@ -89,6 +98,14 @@ export default async function AdminDoctorReviewPage({
                   label: "Profile photo",
                   value: <DocumentLink url={links.photo} />,
                 },
+                {
+                  label: approved ? "Signature on prescriptions" : "Signature",
+                  value: signatureToCheck ? (
+                    <SignatureImage url={signatureToCheck} />
+                  ) : (
+                    "Not uploaded"
+                  ),
+                },
               ]}
             />
             <a
@@ -110,13 +127,38 @@ export default async function AdminDoctorReviewPage({
         </PanelCard>
       )}
 
+      {approved && links.pendingSignature && (
+        <PanelCard
+          title="New signature"
+          description="Check it looks like a real signature and matches their name. The doctor is emailed with the outcome."
+        >
+          <div className="grid gap-4 p-5">
+            <SignatureImage url={links.pendingSignature} />
+            <div className="flex flex-wrap gap-2">
+              {signatureDecisions.map((decision) => (
+                <ReviewDecisionDialog
+                  key={decision}
+                  action={reviewSignature}
+                  target={{
+                    doctorId: review.id,
+                    submittedAt: review.signature.submittedAt ?? "",
+                  }}
+                  decision={decision}
+                  copy={signatureReviewCopy[decision]}
+                />
+              ))}
+            </div>
+          </div>
+        </PanelCard>
+      )}
+
       {isOpenForReview(review.status) && (
         <PanelCard
           title="Decision"
           description={
             canApprove
               ? "The doctor is emailed with the outcome."
-              : "Approval needs a confirmed email and all three documents."
+              : "Approval needs a confirmed email, all three documents and a signature."
           }
         >
           <div className="flex flex-wrap gap-2 p-5">

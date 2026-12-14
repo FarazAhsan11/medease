@@ -103,6 +103,13 @@ export type Prescription = {
   // The person treated; patientName is the account holder.
   careRecipientName: string;
   careRecipientRelation: CareRecipientRelation;
+  // Copied from the treated person's profile when issued (FIX-19); weight
+  // only for children.
+  patientAgeMonths: number | null;
+  patientGender: string | null;
+  patientWeightKg: number | null;
+  // The doctor's checked signature when issued; a path in private storage.
+  doctorSignaturePath: string | null;
   timezone: string;
   replacesId: string | null;
   issuedAt: string;
@@ -142,6 +149,11 @@ export type PrescriptionRow = {
   patient_name: string;
   care_recipient_name: string;
   care_recipient_relation: CareRecipientRelation;
+  patient_age_months: number | null;
+  patient_gender: string | null;
+  // numeric comes back as a string or a number.
+  patient_weight_kg: number | string | null;
+  doctor_signature_path: string | null;
   timezone: string;
   replaces_id: string | null;
   issued_at: string;
@@ -168,6 +180,11 @@ export function toPrescription(row: PrescriptionRow): Prescription {
     patientName: row.patient_name,
     careRecipientName: row.care_recipient_name,
     careRecipientRelation: row.care_recipient_relation,
+    patientAgeMonths: row.patient_age_months ?? null,
+    patientGender: row.patient_gender ?? null,
+    patientWeightKg:
+      row.patient_weight_kg == null ? null : Number(row.patient_weight_kg),
+    doctorSignaturePath: row.doctor_signature_path ?? null,
     timezone: row.timezone,
     replacesId: row.replaces_id,
     issuedAt: row.issued_at,
@@ -189,6 +206,14 @@ export function toPrescription(row: PrescriptionRow): Prescription {
         instructions: item.instructions,
       })),
   };
+}
+
+// Pharmacies read age in months for babies and years after that.
+export function formatAge(months: number) {
+  if (months === 0) return "Under 1 month";
+  if (months < 24) return months === 1 ? "1 month" : `${months} months`;
+  const years = Math.floor(months / 12);
+  return `${years} years`;
 }
 
 // What a doctor's appointment lists need to know about its prescription.

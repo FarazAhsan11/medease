@@ -47,7 +47,7 @@ export async function uploadDocuments(
   const storage = createClient().storage.from(DOCUMENTS_BUCKET);
   const results = await Promise.all(
     prepared.uploads.map(({ kind, path, token }) => {
-      const file = files.get(kind) as File;
+      const file = files.get(kind as DocumentKind) as File;
       return storage.uploadToSignedUrl(path, token, file, {
         contentType: file.type,
       });

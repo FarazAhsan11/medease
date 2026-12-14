@@ -1,9 +1,11 @@
 import { CircleAlertIcon, HistoryIcon } from "lucide-react";
 import Link from "next/link";
 
+import { SignatureImage } from "@/components/shared/signature-image";
 import { PrescriptionItemDetails } from "@/features/prescriptions/components/prescription-item-details";
 import { PrescriptionStatusBadge } from "@/features/prescriptions/components/prescription-status-badge";
 import {
+  formatAge,
   getDisplayStatus,
   type Prescription,
 } from "@/features/prescriptions/lib/prescriptions";
@@ -16,6 +18,8 @@ type PrescriptionDocumentProps = {
   viewer: "patient" | "doctor";
   // For a replaced version: where the newer one is.
   replacementHref?: string | null;
+  // A short-lived link to the signature it was issued with.
+  signatureUrl?: string | null;
 };
 
 // The full prescription, laid out to print cleanly on one page.
@@ -23,8 +27,15 @@ export function PrescriptionDocument({
   prescription,
   viewer,
   replacementHref,
+  signatureUrl = null,
 }: PrescriptionDocumentProps) {
-  const { timezone } = prescription;
+  const { timezone, patientAgeMonths, patientGender, patientWeightKg } =
+    prescription;
+  const patientDetails = [
+    patientAgeMonths === null ? null : formatAge(patientAgeMonths),
+    patientGender,
+    patientWeightKg === null ? null : `${patientWeightKg} kg`,
+  ].filter(Boolean);
 
   return (
     <article className="rounded-2xl border bg-card print:rounded-none print:border-0">
@@ -98,6 +109,11 @@ export function PrescriptionDocument({
           <div>
             <dt className="text-xs text-muted-foreground">Patient</dt>
             <dd className="font-medium">{prescription.careRecipientName}</dd>
+            {patientDetails.length > 0 && (
+              <dd className="text-xs text-muted-foreground">
+                {patientDetails.join(" · ")}
+              </dd>
+            )}
           </div>
           {prescription.diagnosis && (
             <div>
@@ -133,6 +149,16 @@ export function PrescriptionDocument({
             <p className="mt-1 whitespace-pre-line">{prescription.advice}</p>
           </section>
         )}
+
+        <footer className="flex justify-end">
+          <div className="grid min-w-48 gap-1 border-t pt-2 text-right">
+            <SignatureImage url={signatureUrl} className="ml-auto" />
+            <p className="text-xs font-medium">{prescription.doctorName}</p>
+            <p className="text-xs text-muted-foreground">
+              License: {prescription.doctorLicense}
+            </p>
+          </div>
+        </footer>
 
         <DocumentVerification
           code={prescription.verificationCode}

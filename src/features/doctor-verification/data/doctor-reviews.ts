@@ -5,7 +5,10 @@ import { z } from "zod";
 
 import { DOCUMENTS_BUCKET } from "@/features/doctor-verification/lib/document-rules";
 import { DOCUMENT_LINK_SECONDS } from "@/features/doctor-verification/lib/doctor-documents";
-import type { DoctorDocuments } from "@/features/doctor-verification/lib/verification";
+import type {
+  DoctorDocuments,
+  DoctorSignature,
+} from "@/features/doctor-verification/lib/verification";
 import type { VerificationStatus } from "@/lib/verification";
 import { createClient } from "@/lib/supabase/server";
 
@@ -32,6 +35,7 @@ export type DoctorReview = {
     license: string | null;
     degree: string | null;
   };
+  signature: DoctorSignature;
 };
 
 type ReviewRow = {
@@ -50,6 +54,10 @@ type ReviewRow = {
   photo_path: string | null;
   license_document_path: string | null;
   degree_path: string | null;
+  signature_path: string | null;
+  pending_signature_path: string | null;
+  signature_submitted_at: string | null;
+  signature_note: string | null;
   verification_status: VerificationStatus;
   verification_note: string | null;
   submitted_at: string | null;
@@ -79,11 +87,18 @@ function toReview(row: ReviewRow): DoctorReview {
       photo: Boolean(row.photo_path),
       license: Boolean(row.license_document_path),
       degree: Boolean(row.degree_path),
+      signature: Boolean(row.signature_path ?? row.pending_signature_path),
     },
     paths: {
       photo: row.photo_path,
       license: row.license_document_path,
       degree: row.degree_path,
+    },
+    signature: {
+      path: row.signature_path,
+      pendingPath: row.pending_signature_path,
+      submittedAt: row.signature_submitted_at,
+      note: row.signature_note,
     },
   };
 }
@@ -122,11 +137,14 @@ export async function getDocumentLinks(review: DoctorReview) {
           ?.signedUrl ?? null)
       : null;
 
-  const [photo, license, degree] = await Promise.all([
-    sign(review.paths.photo),
-    sign(review.paths.license),
-    sign(review.paths.degree),
-  ]);
+  const [photo, license, degree, signature, pendingSignature] =
+    await Promise.all([
+      sign(review.paths.photo),
+      sign(review.paths.license),
+      sign(review.paths.degree),
+      sign(review.signature.path),
+      sign(review.signature.pendingPath),
+    ]);
 
-  return { photo, license, degree };
+  return { photo, license, degree, signature, pendingSignature };
 }

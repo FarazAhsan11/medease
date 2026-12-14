@@ -13,6 +13,12 @@ function describe({ status, documents }: DoctorVerification) {
   if (status === "needs_info") {
     return "Upload what our team asked for below. Your account goes back into review as soon as you do.";
   }
+  if (
+    !documents.signature &&
+    hasAllDocuments({ ...documents, signature: true })
+  ) {
+    return "Add your signature below so our team can start checking your details.";
+  }
   return hasAllDocuments(documents)
     ? "Our team is checking your details against the PMDC register. We'll email you when there's an update."
     : "Upload the missing documents below so our team can start checking your details.";

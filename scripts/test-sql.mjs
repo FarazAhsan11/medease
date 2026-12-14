@@ -132,9 +132,10 @@ async function createDoctor({
     `insert into public.doctor_profiles (
        id, first_name, last_name, phone, age, gender, specialization,
        license_number, clinic_address, accepting_appointments,
-       verification_status, photo_path, license_document_path, degree_path
+       verification_status, photo_path, license_document_path, degree_path,
+       pending_signature_path
      ) values ($1, 'Sql', 'Doctor', '+923000000000', 40, 'Other', $2, $2, $2,
-       $3, $4, $5, $6, $7)`,
+       $3, $4, $5, $6, $7, $8)`,
     [
       user.id,
       TAG,
@@ -143,6 +144,7 @@ async function createDoctor({
       file("photo.jpg"),
       file("license.pdf"),
       file("degree.pdf"),
+      file("signature.png"),
     ],
   );
 
@@ -1300,8 +1302,7 @@ async function testPrescriptions({ patient, secondPatient }) {
     "the note is current and each version is kept (FIX-14)",
     (await current(visit))?.notes === "edited" &&
       (await current(visit))?.version_count === 2 &&
-      (await entries(visit)).map((row) => row.body).join() ===
-        "private,edited",
+      (await entries(visit)).map((row) => row.body).join() === "private,edited",
   );
   check(
     "the patient can't read it or its history",
@@ -1382,8 +1383,9 @@ async function testPrescriptions({ patient, secondPatient }) {
   );
   check(
     "the addendum is kept as written, trimmed",
-    (await entries(lockedVisit)).map((row) => `${row.kind}:${row.body}`).join() ===
-      "addendum:Result came back normal.",
+    (await entries(lockedVisit))
+      .map((row) => `${row.kind}:${row.body}`)
+      .join() === "addendum:Result came back normal.",
   );
   refused(
     "an empty addendum is refused",
@@ -3375,6 +3377,345 @@ const isLabListed = async (labId) =>
   ((
     await as(null, `select id from public.lab_directory where id = $1`, [labId])
   ).data?.length ?? 0) === 1;
+
+async function testSignatures({ patient }) {
+  section("Doctors' signatures (FIX-19)");
+
+  const adminUser = { ...(await createUser("admin")), aal: "aal2" };
+  const save = (caller, path) =>
+    rpc(caller, "save_doctor_signature", { p_path: path });
+  const signatureAt = async (doctorId) =>
+    (
+      await db.query(
+        `select signature_submitted_at::text as at from public.doctor_profiles where id = $1`,
+        [doctorId],
+      )
+    ).rows[0]?.at ?? null;
+  const reviewSignature = async (caller, doctorId, decision, note, seen) =>
+    rpc(caller, "admin_review_signature", {
+      p_doctor_id: doctorId,
+      p_decision: decision,
+      p_submitted_at: seen === undefined ? await signatureAt(doctorId) : seen,
+      p_note: note,
+    });
+
+  // A new doctor: the signature goes with the documents.
+  const newcomer = await createDoctor({ status: "pending", documents: true });
+  await db.query(
+    `update public.doctor_profiles set pending_signature_path = null where id = $1`,
+    [newcomer.id],
+  );
+  refused(
+    "approval needs a signature",
+    await rpc(adminUser, "admin_review_doctor", {
+      p_doctor_id: newcomer.id,
+      p_decision: "approved",
+      p_submitted_at: await doctorSubmittedAt(newcomer.id),
+    }),
+    "documents_missing",
+  );
+  const seenBefore = await doctorSubmittedAt(newcomer.id);
+  const first = await checkedDoctorFile(newcomer.id, "signature", "png");
+  succeeded(
+    "a new doctor saves a checked signature",
+    await save(newcomer, first),
+  );
+  refused(
+    "a signature sent while the admin looks counts as new details",
+    await rpc(adminUser, "admin_review_doctor", {
+      p_doctor_id: newcomer.id,
+      p_decision: "approved",
+      p_submitted_at: seenBefore,
+    }),
+    "details_changed",
+  );
+  refused(
+    "a new doctor's signature is checked with their documents",
+    await reviewSignature(adminUser, newcomer.id, "approved"),
+    "doctor_not_approved",
+  );
+  succeeded(
+    "approving the doctor goes through",
+    await rpc(adminUser, "admin_review_doctor", {
+      p_doctor_id: newcomer.id,
+      p_decision: "approved",
+      p_submitted_at: await doctorSubmittedAt(newcomer.id),
+    }),
+  );
+  const approvedRow = await doctorRow(newcomer.id);
+  check(
+    "approving the doctor approves their signature",
+    approvedRow.signature_path === first &&
+      approvedRow.pending_signature_path === null,
+  );
+
+  // An approved doctor replaces it: the old one keeps printing until checked.
+  const second = await checkedDoctorFile(newcomer.id, "signature", "png");
+  const replaced = await save(newcomer, second);
+  check(
+    "an approved doctor sends a new signature",
+    !replaced.error && replaced.data?.[0]?.save_doctor_signature === null,
+  );
+  const waiting = await doctorRow(newcomer.id);
+  check(
+    "it waits for a check, the old one still prints, and they stay listed",
+    waiting.pending_signature_path === second &&
+      waiting.signature_path === first &&
+      waiting.verification_status === "approved",
+  );
+  const third = await checkedDoctorFile(newcomer.id, "signature", "webp");
+  const swapped = await save(newcomer, third);
+  check(
+    "sending another returns the unchecked one to delete",
+    swapped.data?.[0]?.save_doctor_signature === second,
+  );
+
+  refused(
+    "a patient can't check signatures",
+    await reviewSignature(patient, newcomer.id, "approved"),
+    "not_admin",
+  );
+  refused(
+    "an admin without two-factor can't check signatures",
+    await reviewSignature(
+      { ...adminUser, aal: "aal1" },
+      newcomer.id,
+      "approved",
+    ),
+    "not_admin",
+  );
+  refused(
+    "an unknown decision is refused",
+    await reviewSignature(adminUser, newcomer.id, "rejected", TAG),
+    "invalid_decision",
+  );
+  refused(
+    "asking for a new one needs a note",
+    await reviewSignature(adminUser, newcomer.id, "needs_info", " "),
+    "note_required",
+  );
+  refused(
+    "an unknown doctor is refused",
+    await reviewSignature(adminUser, randomUUID(), "approved"),
+    "doctor_not_found",
+  );
+  refused(
+    "a decision on a signature since replaced is refused",
+    await reviewSignature(
+      adminUser,
+      newcomer.id,
+      "approved",
+      undefined,
+      "2020-01-01 00:00:00+00",
+    ),
+    "details_changed",
+  );
+  const asked = await reviewSignature(
+    adminUser,
+    newcomer.id,
+    "needs_info",
+    TAG,
+  );
+  check(
+    "asking for a new one drops it and returns it to delete",
+    asked.data?.[0]?.admin_review_signature?.discarded_path === third &&
+      asked.data[0].admin_review_signature.email === newcomer.email,
+  );
+  const afterAsk = await doctorRow(newcomer.id);
+  check(
+    "the old one still prints and the note is kept",
+    afterAsk.signature_path === first &&
+      afterAsk.pending_signature_path === null &&
+      afterAsk.signature_note === TAG,
+  );
+  refused(
+    "with nothing waiting there's nothing to check",
+    await reviewSignature(adminUser, newcomer.id, "approved"),
+    "no_signature_pending",
+  );
+
+  const fourth = await checkedDoctorFile(newcomer.id, "signature", "jpg");
+  await save(newcomer, fourth);
+  check(
+    "a new one clears the note",
+    (await doctorRow(newcomer.id)).signature_note === null,
+  );
+  const approval = await reviewSignature(adminUser, newcomer.id, "approved");
+  check(
+    "an admin approves it, and no approved file is deleted",
+    !approval.error &&
+      approval.data?.[0]?.admin_review_signature?.discarded_path === null &&
+      (await doctorRow(newcomer.id)).signature_path === fourth,
+  );
+
+  // What a doctor can send.
+  const doctor = await createDoctor();
+  refused(
+    "an unchecked signature is refused",
+    await save(doctor, `${doctor.id}/signature-${randomUUID()}.png`),
+    "upload_not_checked",
+  );
+  for (const [label, path] of [
+    ["a PDF", `${doctor.id}/signature-${randomUUID()}.pdf`],
+    ["a file of another kind", `${doctor.id}/license-${randomUUID()}.png`],
+    ["someone else's folder", `${randomUUID()}/signature-${randomUUID()}.png`],
+    ["no path", null],
+  ]) {
+    refused(`${label} is refused`, await save(doctor, path), "invalid_path");
+  }
+  refused(
+    "a patient can't send one",
+    await save(patient, `${patient.id}/signature-${randomUUID()}.png`),
+    "not_doctor",
+  );
+  denied("a guest can't send one", await save(null, "x"));
+  refused(
+    "a doctor account with no profile is refused",
+    await save(await createUser("doctor"), "x"),
+    "doctor_not_found",
+  );
+  const rejected = await createDoctor({ status: "rejected" });
+  refused(
+    "a rejected doctor can't send one",
+    await save(
+      rejected,
+      await checkedDoctorFile(rejected.id, "signature", "png"),
+    ),
+    "verification_closed",
+  );
+  const needsInfo = await createDoctor({ status: "needs_info" });
+  await save(
+    needsInfo,
+    await checkedDoctorFile(needsInfo.id, "signature", "png"),
+  );
+  check(
+    "a signature answers a request for more information",
+    (await doctorRow(needsInfo.id)).verification_status === "pending",
+  );
+  denied(
+    "a doctor can't approve their own signature",
+    await as(
+      doctor,
+      `update public.doctor_profiles set signature_path = $2 where id = $1`,
+      [doctor.id, `${doctor.id}/signature-x.png`],
+    ),
+  );
+
+  const log = await rpc(adminUser, "admin_audit_log", {
+    p_user_id: newcomer.id,
+  });
+  check(
+    "sending and checking signatures are in the audit log",
+    [
+      "doctor.signature_submitted",
+      "doctor.signature_approved",
+      "doctor.signature_needs_info",
+    ].every((action) => log.data?.some((entry) => entry.action === action)),
+  );
+}
+
+async function testPrintDetails({ patient }) {
+  section("What a prescription prints (FIX-19)");
+
+  const doctor = await createDoctor();
+  const signature = `${doctor.id}/signature-${randomUUID()}.png`;
+  await db.query(
+    `update public.doctor_profiles set signature_path = $2 where id = $1`,
+    [doctor.id, signature],
+  );
+  await db.query(
+    `update public.care_recipients
+     set date_of_birth = current_date - interval '34 years 2 months', gender = 'Female', weight_kg = 61
+     where account_id = $1 and relation = 'self'`,
+    [patient.id],
+  );
+
+  const adult = issued(
+    await issue(doctor, await startedVisit(doctor, patient)),
+  );
+  const adultRow = (
+    await db.query(`select * from public.prescriptions where id = $1`, [
+      adult?.id,
+    ])
+  ).rows[0];
+  check(
+    "an adult's age and gender are copied, without weight",
+    adultRow?.patient_age_months === 34 * 12 + 2 &&
+      adultRow.patient_gender === "Female" &&
+      adultRow.patient_weight_kg === null,
+  );
+  check(
+    "the approved signature is copied",
+    adultRow?.doctor_signature_path === signature,
+  );
+
+  const { rows } = await db.query(
+    `insert into public.care_recipients (account_id, relation, first_name, last_name, date_of_birth, gender, weight_kg)
+     values ($1, 'child', 'Sql', 'Child', current_date - interval '7 months', 'Male', 7.5) returning id`,
+    [patient.id],
+  );
+  const childVisit = await startedVisit(doctor, patient, {
+    from: -90,
+    to: -60,
+  });
+  await db.query(
+    `update public.appointments set care_recipient_id = $2 where id = $1`,
+    [childVisit, rows[0].id],
+  );
+  const child = issued(await issue(doctor, childVisit));
+  const childRow = (
+    await db.query(`select * from public.prescriptions where id = $1`, [
+      child?.id,
+    ])
+  ).rows[0];
+  check(
+    "a child's age in months, gender and weight are copied",
+    childRow?.patient_age_months === 7 &&
+      childRow.patient_gender === "Male" &&
+      Number(childRow.patient_weight_kg) === 7.5,
+  );
+
+  // Later changes don't touch an issued prescription.
+  await db.query(
+    `update public.care_recipients set weight_kg = 9 where id = $1`,
+    [rows[0].id],
+  );
+  await db.query(
+    `update public.doctor_profiles set signature_path = null where id = $1`,
+    [doctor.id],
+  );
+  const kept = (
+    await db.query(`select * from public.prescriptions where id = $1`, [
+      child?.id,
+    ])
+  ).rows[0];
+  check(
+    "an issued prescription keeps what it copied",
+    Number(kept?.patient_weight_kg) === 7.5 &&
+      kept.doctor_signature_path === signature,
+  );
+
+  const unknown = await createPatient();
+  const blank = issued(
+    await issue(
+      doctor,
+      await startedVisit(doctor, unknown, { from: -150, to: -120 }),
+    ),
+  );
+  const blankRow = (
+    await db.query(`select * from public.prescriptions where id = $1`, [
+      blank?.id,
+    ])
+  ).rows[0];
+  check(
+    "with no date of birth, gender or signature nothing is copied",
+    blankRow &&
+      blankRow.patient_age_months === null &&
+      blankRow.patient_gender === null &&
+      blankRow.patient_weight_kg === null &&
+      blankRow.doctor_signature_path === null,
+  );
+}
 
 async function testLabVerification({ patient }) {
   section("Labs send their details (ADM-04, AUTH-04)");
@@ -12363,10 +12704,7 @@ async function testLabReportCorrections({ patient, secondPatient }) {
     "lab_booking_report_ready",
   );
   const doctorReady = await noticesOf(doctor.id, "lab_result_ready");
-  succeeded(
-    "the correction is signed off",
-    await signOffReport(lab, secondId),
-  );
+  succeeded("the correction is signed off", await signOffReport(lab, secondId));
   const released = await reportRow(secondId);
   const replaced = await reportRow(firstId);
   check(
@@ -12450,8 +12788,7 @@ async function testLabReportCorrections({ patient, secondPatient }) {
   );
   check(
     "no new date or notice",
-    (await review()).commented_at.getTime() ===
-      after.commented_at.getTime() &&
+    (await review()).commented_at.getTime() === after.commented_at.getTime() &&
       (await noticesOf(patient.id, "lab_result_comment")) ===
         commentNotices + 1,
   );
@@ -12484,10 +12821,9 @@ async function testLabReportCorrections({ patient, secondPatient }) {
     ).rows[0]?.details?.corrects === firstId,
   );
 
-  await db.query(
-    `update public.lab_reports set version = 20 where id = $1`,
-    [secondId],
-  );
+  await db.query(`update public.lab_reports set version = 20 where id = $1`, [
+    secondId,
+  ]);
   refused(
     "a booking keeps at most 20 versions",
     await correct(lab, "One more fix"),
@@ -12530,7 +12866,12 @@ async function testLabCollectorDay({ patient }) {
   // today unless `daysAhead`.
   const visit = async (
     labUser,
-    { collection = "home", status = "booked", online = false, daysAhead = 0 } = {},
+    {
+      collection = "home",
+      status = "booked",
+      online = false,
+      daysAhead = 0,
+    } = {},
   ) =>
     (
       await db.query(
@@ -12607,7 +12948,10 @@ async function testLabCollectorDay({ patient }) {
     [tomorrowHome, collector],
     [secondHome, secondCollector],
   ])
-    succeeded("the front desk's admin assigns a visit", await assign(id, person.id));
+    succeeded(
+      "the front desk's admin assigns a visit",
+      await assign(id, person.id),
+    );
 
   // Collecting with the cash
   refused(
@@ -12636,7 +12980,10 @@ async function testLabCollectorDay({ patient }) {
   );
   refused(
     "a visit isn't collected before its day",
-    { ...(await collect(collector, tomorrowHome, 1200)), fn: "move_lab_booking" },
+    {
+      ...(await collect(collector, tomorrowHome, 1200)),
+      fn: "move_lab_booking",
+    },
     "too_early",
   );
   succeeded(
@@ -12736,7 +13083,9 @@ async function testLabCollectorDay({ patient }) {
 
   // The day's summary
   const today = (
-    await db.query(`select (now() at time zone 'Asia/Karachi')::date::text as d`)
+    await db.query(
+      `select (now() at time zone 'Asia/Karachi')::date::text as d`,
+    )
   ).rows[0].d;
   const summary = (caller, day = today) =>
     rpc(caller, "get_lab_cash_summary", { p_day: day });
@@ -12745,7 +13094,11 @@ async function testLabCollectorDay({ patient }) {
     await summary({ ...collector, aal: "aal1" }),
     "second_factor_required",
   );
-  refused("the summary needs a day", await summary(collector, null), "invalid_day");
+  refused(
+    "the summary needs a day",
+    await summary(collector, null),
+    "invalid_day",
+  );
   refused(
     "a pathologist has no cash summary",
     { ...(await summary(pathologist)), fn: "lab_caller" },
@@ -12958,10 +13311,7 @@ async function testLabTurnaround({ patient }) {
     now.report_due_at === null && now.turnaround_started_at === null,
   );
   await move("recollection_needed", "sample_collected");
-  check(
-    "the new sample starts it again",
-    Number((await clock()).hours) === 72,
-  );
+  check("the new sample starts it again", Number((await clock()).hours) === 72);
   await move("sample_collected", "processing");
 
   const summary = async (caller = lab, days = 30) =>
@@ -13369,7 +13719,10 @@ async function testLabReportVerification({ patient, secondPatient }) {
   );
 
   await signOffReport(lab, firstId);
-  denied("a guest can't call the check directly", await verify(null, firstCode));
+  denied(
+    "a guest can't call the check directly",
+    await verify(null, firstCode),
+  );
   denied("nor can the patient", await verify(patient, firstCode));
 
   const found = answer(await verify(server, firstCode.toLowerCase()));
@@ -13392,8 +13745,12 @@ async function testLabReportVerification({ patient, secondPatient }) {
   );
   check(
     "and no result, file, name or reason",
-    !["storage_path", "correction_reason", "care_recipient_name", "patient_name"]
-      .some((key) => key in (found ?? {})),
+    ![
+      "storage_path",
+      "correction_reason",
+      "care_recipient_name",
+      "patient_name",
+    ].some((key) => key in (found ?? {})),
   );
   check(
     "the patient reads the code printed on their report",
@@ -13469,11 +13826,11 @@ async function testDocumentVerification({ patient, secondPatient }) {
     firstCode,
   );
 
-  denied("a guest can't call the check directly", await verify(null, firstCode));
   denied(
-    "nor can a signed-in user",
-    await verify(secondPatient, firstCode),
+    "a guest can't call the check directly",
+    await verify(null, firstCode),
   );
+  denied("nor can a signed-in user", await verify(secondPatient, firstCode));
 
   const found = answer(await verify(service, dashed(firstCode).toLowerCase()));
   check(
@@ -13490,9 +13847,14 @@ async function testDocumentVerification({ patient, secondPatient }) {
   );
   check(
     "and nothing private",
-    !["diagnosis", "advice", "patient_name", "care_recipient_name", "cancellation_reason"].some(
-      (key) => key in (found ?? {}),
-    ) && !("dose" in (found?.medicines?.[0] ?? {})),
+    ![
+      "diagnosis",
+      "advice",
+      "patient_name",
+      "care_recipient_name",
+      "cancellation_reason",
+    ].some((key) => key in (found ?? {})) &&
+      !("dose" in (found?.medicines?.[0] ?? {})),
   );
   const misread = firstCode.replaceAll("1", "I").replaceAll("0", "O");
   check(
@@ -13696,9 +14058,7 @@ async function testDocumentVerification({ patient, secondPatient }) {
   );
   check(
     "the patient is told, with a link to it",
-    (await kinds(patient.id))
-      .map((row) => `${row.kind} ${row.href}`)
-      .join() ===
+    (await kinds(patient.id)).map((row) => `${row.kind} ${row.href}`).join() ===
       `medical_certificate_issued /patient/certificates/${certificate.id}`,
   );
 
@@ -13925,7 +14285,11 @@ async function testLabProfile({ patient }) {
   );
   succeeded(
     "an unlisted branch needs no hours",
-    await branch(newLab, { p_name: "Opening soon", p_listed: false, p_ranges: "[]" }),
+    await branch(newLab, {
+      p_name: "Opening soon",
+      p_listed: false,
+      p_ranges: "[]",
+    }),
   );
   succeeded(
     "unlisting the only listed branch",
@@ -14098,7 +14462,9 @@ async function testLabProfile({ patient }) {
   );
   refused(
     "a day the branch is closed is refused",
-    inTrigger(await book({ p_branch_id: second, p_visit_date: dayAfter(today, 3) })),
+    inTrigger(
+      await book({ p_branch_id: second, p_visit_date: dayAfter(today, 3) }),
+    ),
     "branch_closed",
   );
   refused(
@@ -14110,7 +14476,9 @@ async function testLabProfile({ patient }) {
     await book({ p_branch_id: second, p_visit_date: openDay }),
   );
   const secondRow = (
-    await db.query(`select * from public.lab_bookings where id = $1`, [atSecond])
+    await db.query(`select * from public.lab_bookings where id = $1`, [
+      atSecond,
+    ])
   ).rows[0];
   check(
     "a visit at the chosen branch keeps its name, address and phone",
@@ -14153,7 +14521,9 @@ async function testLabProfile({ patient }) {
     await rpc(lab, "delete_lab_branch", { p_branch_id: firstBranch }),
     "branch_not_found",
   );
-  const spare = idOf(await branch(lab, { p_name: "Spare", p_listed: false, p_ranges: "[]" }));
+  const spare = idOf(
+    await branch(lab, { p_name: "Spare", p_listed: false, p_ranges: "[]" }),
+  );
   succeeded(
     "a branch with nothing booked is deleted",
     await rpc(lab, "delete_lab_branch", { p_branch_id: spare }),
@@ -14313,7 +14683,10 @@ async function testLabProfile({ patient }) {
   );
   succeeded(
     "editing it",
-    await accreditation(lab, { p_id: pnac, p_valid_until: dayAfter(today, 400) }),
+    await accreditation(lab, {
+      p_id: pnac,
+      p_valid_until: dayAfter(today, 400),
+    }),
   );
   check("sends it back for review", (await shown()).length === 0);
   succeeded(
@@ -14385,6 +14758,8 @@ try {
   await testPatientDocuments(await freshPatients());
   await testVerification(await freshPatients());
   await testReview(await freshPatients());
+  await testSignatures(await freshPatients());
+  await testPrintDetails(await freshPatients());
   await testLabVerification(await freshPatients());
   await testLabCatalog(await freshPatients());
   await testHomeCollection(await freshPatients());

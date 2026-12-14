@@ -10,6 +10,7 @@ import {
   getPrescription,
   getReplacementId,
 } from "@/features/prescriptions/data/prescriptions";
+import { getSignatureLink } from "@/features/prescriptions/data/signature-link";
 import { requireRole } from "@/lib/auth/session";
 import { formatDate } from "@/lib/datetime";
 
@@ -25,10 +26,12 @@ export default async function PatientPrescriptionPage({
 
   const prescription = await getPrescription(prescriptionId);
   if (!prescription || prescription.patientId !== user.id) notFound();
-  const replacementId =
+  const [replacementId, signatureUrl] = await Promise.all([
     prescription.status === "replaced"
-      ? await getReplacementId(prescription.id)
-      : null;
+      ? getReplacementId(prescription.id)
+      : null,
+    getSignatureLink(prescription),
+  ]);
 
   return (
     <>
@@ -45,6 +48,7 @@ export default async function PatientPrescriptionPage({
       <PrescriptionDocument
         prescription={prescription}
         viewer="patient"
+        signatureUrl={signatureUrl}
         replacementHref={
           replacementId ? patientRoutes.prescription(replacementId) : null
         }

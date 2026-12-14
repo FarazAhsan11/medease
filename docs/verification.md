@@ -5,7 +5,7 @@ Phase 0 of [srs.md](./srs.md): ADM-01 to ADM-03, ADM-05, AUTH-04, DIR-02, PRC-08
 ## How it works
 
 1. A doctor signs up. Their account starts as `pending`: they can sign in and use their dashboard, but they aren't listed or bookable. Their overview shows that they aren't live, and `/doctor/verification` shows their status and setup checklist.
-2. After confirming their email, they upload a profile photo, PMDC license and degree on that page. Sign-up takes no files.
+2. After confirming their email, they upload a profile photo, PMDC license, degree and signature on that page. Sign-up takes no files. The signature prints on their prescriptions; an approved doctor's new signature gets its own check (FIX-19, see [prescriptions.md](./prescriptions.md#signatures)).
 3. An admin opens the doctor from the queue at `/admin`, checks the documents and the [PMDC register](https://pmdc.pk), and decides.
 4. The doctor gets an email that only says there's an update. The note sits behind sign-in, on `/doctor/verification`.
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { DashboardPageHeader } from "@/components/shared/dashboard-page-header";
 import { MissingProfileNotice } from "@/features/doctor-dashboard/components/missing-profile-notice";
+import { SignatureCard } from "@/features/doctor-verification/components/signature-card";
 import { VerificationChecklist } from "@/features/doctor-verification/components/verification-checklist";
 import { VerificationDocumentsForm } from "@/features/doctor-verification/components/verification-documents-form";
 import { VerificationStatusCard } from "@/features/doctor-verification/components/verification-status-card";
@@ -30,6 +31,7 @@ export default async function DoctorVerificationPage() {
             {isOpenForReview(verification.status) && (
               <VerificationDocumentsForm />
             )}
+            <SignatureCard verification={verification} />
           </div>
           <VerificationChecklist verification={verification} />
         </div>

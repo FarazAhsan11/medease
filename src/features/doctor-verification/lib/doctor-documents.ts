@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   documentRules,
   DOCUMENTS_BUCKET,
-  type DocumentKind,
+  type StoredFileKind,
 } from "@/features/doctor-verification/lib/document-rules";
 import { MB } from "@/lib/uploads/file-size";
 import { createSignedUpload } from "@/lib/uploads/signed-upload.server";
@@ -19,7 +19,7 @@ export const DOCUMENT_LINK_SECONDS = 5 * 60;
 export async function createDocumentUpload(
   admin: SupabaseClient,
   doctorId: string,
-  kind: DocumentKind,
+  kind: StoredFileKind,
   type: string,
 ) {
   const extension = documentRules[kind].types[type];
@@ -31,7 +31,7 @@ export async function createDocumentUpload(
 export async function isAcceptableUpload(
   admin: SupabaseClient,
   doctorId: string,
-  kind: DocumentKind,
+  kind: StoredFileKind,
   path: string,
 ) {
   if (!path.startsWith(`${doctorId}/${kind}-`)) return false;

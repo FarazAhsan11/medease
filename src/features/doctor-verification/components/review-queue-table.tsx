@@ -46,7 +46,10 @@ export function ReviewQueueTable({ reviews }: { reviews: DoctorReview[] }) {
                 {review.licenseNumber}
               </TableCell>
               <TableCell className="hidden sm:table-cell">
-                {hasAllDocuments(review.documents) ? (
+                {review.status === "approved" &&
+                review.signature.pendingPath ? (
+                  <StatusBadge tone="info">New signature</StatusBadge>
+                ) : hasAllDocuments(review.documents) ? (
                   <StatusBadge tone="success">Complete</StatusBadge>
                 ) : (
                   <StatusBadge tone="muted">Missing</StatusBadge>

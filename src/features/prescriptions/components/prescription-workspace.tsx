@@ -23,6 +23,8 @@ type PrescriptionWorkspaceProps = {
   prescriptions: Prescription[];
   // Allergies and current medicines, to check while prescribing.
   profile: MedicalProfile | null;
+  // The active prescription's signature, if it has one.
+  signatureUrl: string | null;
 };
 
 // The doctor's prescription page for one appointment: write a new one, or
@@ -31,6 +33,7 @@ export function PrescriptionWorkspace({
   appointment,
   prescriptions,
   profile,
+  signatureUrl,
 }: PrescriptionWorkspaceProps) {
   const active = prescriptions.find((item) => item.status === "active");
   const cancelled = prescriptions.filter((item) => item.status === "cancelled");
@@ -63,7 +66,11 @@ export function PrescriptionWorkspace({
               {prescribeBlockMessages.window_closed} You can still cancel it.
             </p>
           )}
-          <PrescriptionDocument prescription={active} viewer="doctor" />
+          <PrescriptionDocument
+            prescription={active}
+            viewer="doctor"
+            signatureUrl={signatureUrl}
+          />
         </PrescriptionEditor>
       ) : block ? (
         <EmptyState

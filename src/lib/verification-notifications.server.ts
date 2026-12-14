@@ -47,3 +47,18 @@ export function notifyReviewed(
     },
   ]);
 }
+
+// For a decision that isn't about going live, such as a doctor's signature.
+export function notifyVerificationUpdate(
+  email: string | null,
+  verificationPath: string,
+) {
+  sendMailAfterResponse([
+    {
+      to: email,
+      content: verificationUpdateEmail(
+        new URL(verificationPath, getSiteUrl()).toString(),
+      ),
+    },
+  ]);
+}

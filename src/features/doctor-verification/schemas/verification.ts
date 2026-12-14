@@ -4,14 +4,15 @@ import {
   documentKinds,
   documentRules,
   isAllowedFile,
-  type DocumentKind,
+  type StoredFileKind,
 } from "@/features/doctor-verification/lib/document-rules";
 import type { FormState } from "@/lib/form-state";
 import { MB } from "@/lib/uploads/file-size";
+import { signatureDecisions } from "@/features/doctor-verification/lib/verification";
 import { reviewDecisions, submittedAtField } from "@/lib/verification";
 
 // An empty file input still submits a nameless, zero-byte File.
-function documentFile(kind: DocumentKind) {
+function documentFile(kind: StoredFileKind) {
   const { label, maxMb, types } = documentRules[kind];
 
   return z.preprocess(
@@ -40,6 +41,23 @@ export const verificationDocumentsSchema = z
     { message: "Choose at least one file.", path: ["licenseDocument"] },
   );
 
+// Checked in the browser too.
+export const signatureFileSchema = z.object({
+  signature: z.preprocess(
+    (value) => (value instanceof File && value.size > 0 ? value : undefined),
+    z
+      .file({ error: "Choose an image of your signature." })
+      .max(
+        documentRules.signature.maxMb * MB,
+        "Signature must be 1 MB or smaller.",
+      )
+      .mime(
+        Object.keys(documentRules.signature.types),
+        "Signature must be a PNG, JPG or WebP image.",
+      ),
+  ),
+});
+
 const documentKind = z.enum(documentKinds);
 
 export const requestedUploadsSchema = z
@@ -57,7 +75,7 @@ export const uploadedDocumentsSchema = z
   .max(documentKinds.length);
 
 export type DocumentUpload = {
-  kind: DocumentKind;
+  kind: StoredFileKind;
   path: string;
   token: string;
 };
@@ -73,5 +91,17 @@ export const reviewDoctorSchema = z
   })
   .refine(({ decision, note }) => decision === "approved" || note, {
     message: "Tell the doctor what's needed.",
+    path: ["note"],
+  });
+
+export const reviewSignatureSchema = z
+  .object({
+    doctorId: z.uuid(),
+    submittedAt: submittedAtField,
+    decision: z.enum(signatureDecisions),
+    note: z.string().trim().max(500, "Use 500 characters or fewer.").optional(),
+  })
+  .refine(({ decision, note }) => decision === "approved" || note, {
+    message: "Tell the doctor what's wrong with it.",
     path: ["note"],
   });

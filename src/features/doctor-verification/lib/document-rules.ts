@@ -6,9 +6,12 @@ export const documentKinds = ["photo", "license", "degree"] as const;
 
 export type DocumentKind = (typeof documentKinds)[number];
 
+// The signature is stored with the documents but sent and checked on its own.
+export type StoredFileKind = DocumentKind | "signature";
+
 // `types` maps each accepted file type to the extension it's stored with.
 export const documentRules: Record<
-  DocumentKind,
+  StoredFileKind,
   { label: string; maxMb: number; types: Record<string, string> }
 > = {
   photo: {
@@ -30,9 +33,19 @@ export const documentRules: Record<
     maxMb: 5,
     types: { "application/pdf": "pdf" },
   },
+  // Kept in step with save_doctor_signature.
+  signature: {
+    label: "Signature",
+    maxMb: 1,
+    types: { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" },
+  },
 };
 
-export function isAllowedFile(kind: DocumentKind, type: string, size: number) {
+export function isAllowedFile(
+  kind: StoredFileKind,
+  type: string,
+  size: number,
+) {
   const rule = documentRules[kind];
   return type in rule.types && size > 0 && size <= rule.maxMb * MB;
 }

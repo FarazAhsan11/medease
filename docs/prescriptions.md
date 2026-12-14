@@ -88,7 +88,26 @@ A doctor issues one per appointment: sick leave (unfit from a start day to an en
 - A certificate only after a consultation the doctor took part in: [DHA sick leave policy](https://dha.gov.ae/uploads/102024/Sick%20Leave%20policy-Final20241034414.pdf), [HPCSA guidance on medical certificates](https://www.hpcsa-blogs.co.za/hpcsa-guidance-on-medical-certificates/). We found no PMDC rule specific to certificates ([PM&DC ethics reforms](https://www.pmdc.pk/Documents/press/PM&DC%20REINFORCES%20ETHICS%20AND%20PATIENT%20SAFETY%20WITH%20LANDMARK%20REFORMS.pdf)), so the printout names the doctor's PMDC number and the visit date.
 - A QR that holds only a link, checked against the live record, one code per document: [VA on QR codes and privacy](https://www.va.gov/minneapolis-health-care/stories/qr-code-enhances-privacy-and-convenience-for-prescriptions/), [OneDoc on Swiss e-prescriptions](https://info.onedoc.ch/en/?p=14589), [QR Codes Unlimited on prescription codes](https://qrcodesunlimited.com/academy/qr-codes-for-medical-prescriptions-and-pharmacy-pickups).
 
+## What the printout carries (FIX-19)
+
+Pharmacies expect the patient's age and gender, a child's weight, and the prescriber's name, registration and signature on a prescription. There's no single national rule in Pakistan; the fields follow what pharmacy guidance and prescription audits there list ([Dawn](https://www.dawn.com/news/1606904), [KP standard forms](https://propakistani.pk/2018/07/05/kpk-doctors-asked-to-use-standardized-prescription-forms/)), and paediatric prescribing guidance asks for weight on every child's prescription ([ACSQHC](https://www.safetyandquality.gov.au/sites/default/files/2024-11/paediatric-prescribing-position-statement.pdf)).
+
+- When a version is issued, the trigger `snapshot_print_details` (`*_prescription_print_details.sql`) copies the treated person's age in months (`patient_age_months`, worked out in the doctor's timezone), `patient_gender`, and `patient_weight_kg` only when they're under 18, from their `care_recipients` row. Nothing is copied when the profile doesn't have it, and the printout leaves it out. Later profile edits don't change an issued version.
+- Ages under 2 print in months, then in years (`formatAge`).
+- The same trigger copies the doctor's approved `signature_path`. The printout shows that image above the doctor's name and PMDC number; prescriptions issued before a doctor has an approved signature print without one.
+
+### Signatures
+
+- Doctors upload a signature (PNG, JPG or WebP, up to 1 MB) on `/doctor/verification`, the same way as their documents: a signed upload link, `verifyUpload` (type from the bytes, metadata stripped), `mark_upload_checked`, then `save_doctor_signature`, which takes only a checked file at a path the app made. Files live in the private `doctor-documents` bucket as `<doctor id>/signature-<uuid>.<ext>`.
+- Before approval the signature is one of the documents: `admin_review_doctor` refuses approval without one (`documents_missing`) and approving the doctor approves it. Sending one counts as a new submission (`details_changed` for an admin looking at the old one), and answers a request for more information.
+- After approval a new signature waits in `pending_signature_path`, while the approved one keeps printing and the doctor stays listed. An admin approves it or asks for another with a note (`admin_review_signature`), from the doctor's page in the admin area; the queue marks these "New signature". Rejected doctors can't send one.
+- Approved signature files are never deleted, because issued prescriptions point at them. Only a pending file that was replaced or turned down is deleted.
+- Patients and doctors see the image on a 5-minute signed link made with the secret key, after the page has read the prescription on their own session (`getSignatureLink`).
+- Every step is in the audit log: `doctor.signature_submitted`, `doctor.signature_approved`, `doctor.signature_needs_info`.
+
 ## Not included (later)
+
+- The signature on medical certificates.
 
 - Marking doses as taken (needs its own table; nothing is stored in the browser).
 - Refill requests and pharmacy ordering from a prescription (waits for medicines ordering).

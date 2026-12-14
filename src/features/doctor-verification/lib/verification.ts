@@ -6,10 +6,25 @@ export type DoctorDocuments = {
   photo: boolean;
   license: boolean;
   degree: boolean;
+  // Approved or waiting to be checked.
+  signature: boolean;
 };
 
-export const hasAllDocuments = ({ photo, license, degree }: DoctorDocuments) =>
-  photo && license && degree;
+export const hasAllDocuments = ({
+  photo,
+  license,
+  degree,
+  signature,
+}: DoctorDocuments) => photo && license && degree && signature;
+
+// The signature printed on prescriptions, and a new one waiting for a check.
+export type DoctorSignature = {
+  path: string | null;
+  pendingPath: string | null;
+  submittedAt: string | null;
+  // Why the last one sent wasn't accepted.
+  note: string | null;
+};
 
 export const doctorReviewCopy: Record<ReviewDecision, ReviewDecisionCopy> = {
   approved: {
@@ -36,6 +51,32 @@ export const doctorReviewCopy: Record<ReviewDecision, ReviewDecisionCopy> = {
     confirm: "Reject doctor",
     pending: "Rejecting…",
     noteLabel: "Reason, shown to the doctor",
+  },
+};
+
+// An approved doctor's new signature: use it, or ask for another.
+export const signatureDecisions = ["approved", "needs_info"] as const;
+
+export const signatureReviewCopy: Record<
+  (typeof signatureDecisions)[number],
+  ReviewDecisionCopy
+> = {
+  approved: {
+    trigger: "Approve signature",
+    title: "Approve this signature?",
+    description:
+      "It prints on the prescriptions they issue from now on. Earlier prescriptions keep the signature they were issued with.",
+    confirm: "Approve signature",
+    pending: "Approving…",
+  },
+  needs_info: {
+    trigger: "Ask for a new one",
+    title: "Ask for a new signature?",
+    description:
+      "This one is dropped. Their current signature, if any, keeps printing.",
+    confirm: "Send request",
+    pending: "Sending…",
+    noteLabel: "What's wrong with it?",
   },
 };
 

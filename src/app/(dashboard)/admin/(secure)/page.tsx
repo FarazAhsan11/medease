@@ -14,7 +14,11 @@ export const metadata: Metadata = {
 export default async function AdminVerificationPage() {
   await requireAdmin();
   const reviews = await listDoctorReviews();
-  const waiting = reviews.filter((review) => review.status === "pending");
+  const waiting = reviews.filter(
+    (review) =>
+      review.status === "pending" ||
+      (review.status === "approved" && review.signature.pendingPath),
+  );
 
   return (
     <>

@@ -22,6 +22,7 @@ export function VerificationChecklist({
         { label: "Profile photo", done: documents.photo },
         { label: "PMDC license", done: documents.license },
         { label: "Degree certificate", done: documents.degree },
+        { label: "Signature", done: documents.signature },
         {
           label: "Weekly hours",
           done: hasHours,
