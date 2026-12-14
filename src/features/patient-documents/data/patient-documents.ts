@@ -8,7 +8,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 const COLUMNS =
-  "id, kind, title, document_on, content_type, size_bytes, created_at";
+  "id, kind, title, care_recipient_id, document_on, content_type, size_bytes, created_at";
 
 // Read through row level security: a patient sees only their own documents.
 export async function getPatientDocuments(): Promise<PatientDocument[]> {

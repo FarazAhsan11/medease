@@ -52,7 +52,7 @@ export function ConversationHeader({
       <Link
         href={
           isDoctor
-            ? doctorRoutes.patientChart(conversation.patientId)
+            ? doctorRoutes.accountPatients(conversation.patientId)
             : patientRoutes.bookDoctor(conversation.doctorId)
         }
         className={buttonVariants({
@@ -66,7 +66,7 @@ export function ConversationHeader({
         ) : (
           <StethoscopeIcon aria-hidden />
         )}
-        {isDoctor ? "Chart" : "Book"}
+        {isDoctor ? "Charts" : "Book"}
       </Link>
     </header>
   );

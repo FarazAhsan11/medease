@@ -6,16 +6,19 @@ import { CLINIC_TIMEZONE, formatDate } from "@/lib/datetime";
 const NONE = "None recorded";
 const NOT_GIVEN = "Not given";
 
-// What the patient has told us about their health, for the doctor (PRO-02).
-// Allergies come first: they matter most when prescribing.
+// What the patient has told us about their health, for the doctor (PRO-02),
+// or back to the account holder for a family member (PRO-03). Allergies come
+// first: they matter most when prescribing.
 export function MedicalProfileDetails({
   profile,
+  viewer = "doctor",
 }: {
   profile: MedicalProfile;
+  viewer?: "doctor" | "patient";
 }) {
   return (
     <div className="space-y-5">
-      {profile.relation !== "self" && (
+      {viewer === "doctor" && profile.relation !== "self" && (
         <p className="text-sm">
           For <span className="font-medium">{profile.name}</span>, the account
           holder&apos;s {profile.relation}
@@ -55,9 +58,9 @@ export function MedicalProfileDetails({
         ]}
       />
       <p className="text-xs text-muted-foreground">
-        Reported by the patient, last updated{" "}
-        {formatDate(profile.updatedAt, CLINIC_TIMEZONE)}. Confirm allergies and
-        medicines with them before prescribing.
+        {viewer === "doctor"
+          ? `Reported by the patient, last updated ${formatDate(profile.updatedAt, CLINIC_TIMEZONE)}. Confirm allergies and medicines with them before prescribing.`
+          : `Last updated ${formatDate(profile.updatedAt, CLINIC_TIMEZONE)}. Doctors you book for them can see this.`}
       </p>
     </div>
   );

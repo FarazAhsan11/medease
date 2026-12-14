@@ -23,7 +23,13 @@ const kindTones: Record<PatientDocumentKind, StatusTone> = {
   other: "muted",
 };
 
-export function DocumentRow({ document }: { document: PatientDocument }) {
+type DocumentRowProps = {
+  document: PatientDocument;
+  // A family member's name, when the document is about them.
+  forName: string | null;
+};
+
+export function DocumentRow({ document, forName }: DocumentRowProps) {
   const Icon = document.contentType.startsWith("image/")
     ? ImageIcon
     : FileTextIcon;
@@ -35,7 +41,14 @@ export function DocumentRow({ document }: { document: PatientDocument }) {
       <TableCell className="max-w-48 pl-5 sm:max-w-72">
         <span className="flex items-center gap-2 font-medium">
           <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="truncate">{document.title}</span>
+          <span className="min-w-0">
+            <span className="block truncate">{document.title}</span>
+            {forName && (
+              <span className="block truncate text-xs font-normal text-muted-foreground">
+                For {forName}
+              </span>
+            )}
+          </span>
         </span>
       </TableCell>
       <TableCell>

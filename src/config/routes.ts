@@ -1,3 +1,15 @@
+// A path with the filters that are set, as a query string.
+function withFilters(
+  path: string,
+  filters: Record<string, string | null | undefined>,
+) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) search.set(key, value);
+  }
+  return search.size ? `${path}?${search}` : path;
+}
+
 // One page for every role, outside the role areas that redirect to it.
 export const twoFactorRoute = "/two-factor";
 export const consentRoute = "/consent";
@@ -62,6 +74,13 @@ export const patientRoutes = {
     `/patient/certificates/${certificateId}`,
   talkToAi: "/patient/talk-to-ai",
   records: "/patient/records",
+  // Filtered by record type and by the person treated (PRO-03); ids only.
+  recordsFiltered: (filters: {
+    type?: string | null;
+    person?: string | null;
+  }) => withFilters("/patient/records", filters),
+  prescriptionsFor: (person: string | null) =>
+    withFilters("/patient/prescriptions", { person }),
   // Opens the file on a short-lived signed link.
   recordDocument: (documentId: string) =>
     `/patient/records/documents/${documentId}`,
@@ -99,8 +118,12 @@ export const doctorRoutes = {
   home: "/doctor",
   appointments: "/doctor/appointments",
   patients: "/doctor/patients",
-  // Everything this doctor has for one patient they have seen.
-  patientChart: (patientId: string) => `/doctor/patients/${patientId}`,
+  // Everything this doctor has for one person they have seen (PRO-03).
+  patientChart: (careRecipientId: string) =>
+    `/doctor/patients/${careRecipientId}`,
+  // The people on one account: a conversation is with the account holder.
+  accountPatients: (accountId: string) =>
+    `/doctor/patients?${new URLSearchParams({ account: accountId })}`,
   availability: "/doctor/availability",
   profile: "/doctor/profile",
   verification: "/doctor/verification",

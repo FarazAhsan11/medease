@@ -4,6 +4,7 @@ export type PatientDocumentRow = {
   id: string;
   kind: PatientDocumentKind;
   title: string;
+  care_recipient_id: string;
   document_on: string | null;
   content_type: string;
   size_bytes: number | null;
@@ -14,6 +15,8 @@ export type PatientDocument = {
   id: string;
   kind: PatientDocumentKind;
   title: string;
+  // Who it's about: the account holder or a family member (PRO-03).
+  careRecipientId: string;
   // The date on the document if the patient gave one, else when it was added.
   documentOn: string | null;
   contentType: string;
@@ -26,6 +29,7 @@ export function toPatientDocument(row: PatientDocumentRow): PatientDocument {
     id: row.id,
     kind: row.kind,
     title: row.title,
+    careRecipientId: row.care_recipient_id,
     documentOn: row.document_on,
     contentType: row.content_type,
     sizeBytes: row.size_bytes,
@@ -44,4 +48,6 @@ export const documentErrorMessages: Record<string, string> = {
   document_limit:
     "You've reached the limit of 500 documents. Delete some to add more.",
   document_not_found: "That document no longer exists.",
+  care_recipient_not_found:
+    "That family member is no longer on your account. Choose someone else.",
 };

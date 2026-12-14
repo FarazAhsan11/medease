@@ -19,6 +19,7 @@ export type LabReportSummary = {
   correction: ReportCorrection | null;
   labName: string;
   timezone: string;
+  careRecipientId: string;
   careRecipientName: string;
   careRecipientRelation: CareRecipientRelation;
   testNames: string[];
@@ -36,6 +37,7 @@ export type LabReportSummaryRow = {
   lab_bookings: {
     lab_name: string;
     timezone: string;
+    care_recipient_id: string;
     care_recipient_name: string;
     care_recipient_relation: CareRecipientRelation;
     lab_booking_items: { name: string }[];
@@ -56,6 +58,7 @@ export function toLabReportSummary(row: LabReportSummaryRow): LabReportSummary {
     correction: toReportCorrection(row),
     labName: booking.lab_name,
     timezone: booking.timezone,
+    careRecipientId: booking.care_recipient_id,
     careRecipientName: booking.care_recipient_name,
     careRecipientRelation: booking.care_recipient_relation,
     testNames: booking.lab_booking_items

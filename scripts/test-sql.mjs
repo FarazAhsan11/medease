@@ -14786,8 +14786,7 @@ async function testDoctorLists({ patient, secondPatient, thirdPatient }) {
   const upcoming = await ids("upcoming");
   check(
     "upcoming keeps an open call and runs soonest first",
-    JSON.stringify(upcoming) ===
-      JSON.stringify([ongoing, soon, later, farOff]),
+    JSON.stringify(upcoming) === JSON.stringify([ongoing, soon, later, farOff]),
   );
   check(
     "needs outcome holds a booking whose call window closed",
@@ -14842,7 +14841,8 @@ async function testDoctorLists({ patient, secondPatient, thirdPatient }) {
       [unmarked, -120],
       [soon, 120],
     ].every(
-      ([id, offset]) => today.includes(id) === (karachiDay(offset) === todayKey),
+      ([id, offset]) =>
+        today.includes(id) === (karachiDay(offset) === todayKey),
     ) &&
       !today.includes(later) &&
       !today.includes(completed),
@@ -14870,9 +14870,11 @@ async function testDoctorLists({ patient, secondPatient, thirdPatient }) {
   const previous = async (caller, appointmentIds) =>
     Object.fromEntries(
       (
-        (await rpc(caller, "count_previous_visits", {
-          p_appointment_ids: appointmentIds,
-        })).data ?? []
+        (
+          await rpc(caller, "count_previous_visits", {
+            p_appointment_ids: appointmentIds,
+          })
+        ).data ?? []
       ).map((row) => [row.appointment_id, row.previous_visits]),
     );
   const before = await previous(doctor, [soon, unmarked, completed, later]);
@@ -14900,7 +14902,7 @@ async function testDoctorLists({ patient, secondPatient, thirdPatient }) {
 
   await db.query(
     `update public.appointments set patient_name = 'Zara Khan',
-       patient_phone = '+923331234567'
+       care_recipient_name = 'Zara Khan', patient_phone = '+923331234567'
      where id = $1`,
     [farOff],
   );
@@ -14936,12 +14938,8 @@ async function testDoctorLists({ patient, secondPatient, thirdPatient }) {
     JSON.stringify(await found("0333 1234")) ===
       JSON.stringify([thirdPatient.id]),
   );
-  check(
-    "search treats % as a letter",
-    (await found("%")).length === 0,
-  );
-  const pageTwo = (await patients(doctor, { p_page: 2, p_page_size: 2 }))
-    .data;
+  check("search treats % as a letter", (await found("%")).length === 0);
+  const pageTwo = (await patients(doctor, { p_page: 2, p_page_size: 2 })).data;
   check(
     "pages hold the rest",
     pageTwo?.length === 1 && pageTwo[0].total_count === 3,
@@ -14954,6 +14952,62 @@ async function testDoctorLists({ patient, secondPatient, thirdPatient }) {
   check(
     "another doctor lists only their own patient",
     (await patients(otherDoctor)).data?.length === 1,
+  );
+
+  section("Patients list per person (PRO-03)");
+
+  const child = (
+    await rpc(patient, "save_family_member", {
+      p_id: null,
+      p_first_name: "Yusuf",
+      p_last_name: "Ali",
+      p_relation: "child",
+      p_date_of_birth: "2019-03-04",
+      p_gender: "Male",
+    })
+  ).data?.[0]?.save_family_member;
+  const childVisit = await createAppointment(doctor, patient, {
+    from: -11 * 24 * 60 - 7,
+    status: "completed",
+  });
+  await db.query(
+    `update public.appointments set care_recipient_id = $2,
+       care_recipient_name = 'Yusuf Ali', care_recipient_relation = 'child'
+     where id = $1`,
+    [childVisit, child],
+  );
+  const people = (await patients(doctor)).data ?? [];
+  const yusuf = people.find((row) => row.care_recipient_id === child);
+  check(
+    "a family member is their own row",
+    people.length === 4 &&
+      yusuf?.patient_id === patient.id &&
+      yusuf.relation === "child" &&
+      yusuf.name === "Yusuf Ali" &&
+      yusuf.holder_name === TAG &&
+      yusuf.completed_visits === 1 &&
+      yusuf.seen === true,
+    JSON.stringify(yusuf),
+  );
+  const holder = people.find(
+    (row) => row.patient_id === patient.id && row.relation === "self",
+  );
+  check(
+    "and the account holder's own visits stay on theirs",
+    holder?.completed_visits === 1 && holder.care_recipient_id !== child,
+    JSON.stringify(holder),
+  );
+  const ofAccount = (await patients(doctor, { p_account_id: patient.id })).data;
+  check(
+    "one account's people",
+    ofAccount?.length === 2 &&
+      ofAccount.every((row) => row.patient_id === patient.id) &&
+      ofAccount[0].total_count === 2,
+  );
+  check(
+    "an account the doctor never saw gives none",
+    (await patients(otherDoctor, { p_account_id: thirdPatient.id })).data
+      ?.length === 0,
   );
 }
 

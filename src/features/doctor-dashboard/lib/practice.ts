@@ -1,4 +1,5 @@
 import type { Appointment } from "@/features/appointments/lib/appointments";
+import type { CareRecipientRelation } from "@/features/family/lib/relations";
 
 export const VISITS_PER_PAGE = 25;
 export const PATIENTS_PER_PAGE = 24;
@@ -35,9 +36,14 @@ export function countPreviousVisits(appointments: Appointment[]) {
 
 export type VisitTime = { startsAt: string; timezone: string };
 
+// One person the doctor has treated (PRO-03). The account holder (patientId,
+// holderName) books, gets the messages and is the contact.
 export type PatientSummary = {
+  careRecipientId: string;
   patientId: string;
   name: string;
+  relation: CareRecipientRelation;
+  holderName: string;
   email: string;
   phone: string | null;
   completedVisits: number;

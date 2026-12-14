@@ -12,6 +12,7 @@ import {
   type DoctorView,
   type PatientSummary,
 } from "@/features/doctor-dashboard/lib/practice";
+import type { CareRecipientRelation } from "@/features/family/lib/relations";
 import type { KeysetCursor } from "@/lib/keyset-cursor";
 import { createClient } from "@/lib/supabase/server";
 
@@ -87,8 +88,11 @@ export async function countPreviousVisits(appointmentIds: string[]) {
 }
 
 type PatientRow = {
+  care_recipient_id: string;
   patient_id: string;
   name: string;
+  relation: CareRecipientRelation;
+  holder_name: string;
   email: string;
   phone: string | null;
   completed_visits: number;
@@ -103,29 +107,37 @@ type PatientRow = {
 const visit = (at: string | null, timezone: string | null) =>
   at && timezone ? { startsAt: at, timezone } : null;
 
-export async function getDoctorPatients(query: string, page: number) {
+// One row per person the doctor has treated (PRO-03), or only the people on
+// one account.
+export async function getDoctorPatients(
+  query: string,
+  page: number,
+  accountId?: string,
+) {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_doctor_patients", {
     p_query: query || undefined,
     p_page: page,
     p_page_size: PATIENTS_PER_PAGE,
+    p_account_id: accountId,
   });
   if (error) throw new Error(`get_doctor_patients: ${error.message}`);
 
   const rows = data as PatientRow[];
   return {
     total: rows[0]?.total_count ?? 0,
-    patients: rows.map(
-      (row): PatientSummary => ({
-        patientId: row.patient_id,
-        name: row.name,
-        email: row.email,
-        phone: row.phone,
-        completedVisits: row.completed_visits,
-        seen: row.seen,
-        lastVisit: visit(row.last_visit_at, row.last_visit_timezone),
-        nextVisit: visit(row.next_visit_at, row.next_visit_timezone),
-      }),
-    ),
+    patients: rows.map((row): PatientSummary => ({
+      careRecipientId: row.care_recipient_id,
+      patientId: row.patient_id,
+      name: row.name,
+      relation: row.relation,
+      holderName: row.holder_name,
+      email: row.email,
+      phone: row.phone,
+      completedVisits: row.completed_visits,
+      seen: row.seen,
+      lastVisit: visit(row.last_visit_at, row.last_visit_timezone),
+      nextVisit: visit(row.next_visit_at, row.next_visit_timezone),
+    })),
   };
 }

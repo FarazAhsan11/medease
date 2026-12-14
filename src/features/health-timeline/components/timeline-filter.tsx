@@ -14,8 +14,14 @@ const options: { type: TimelineType | null; label: string }[] = [
 ];
 
 // Links rather than buttons: the page filters on the server, and the URL
-// carries only the record type.
-export function TimelineFilter({ active }: { active: TimelineType | null }) {
+// carries only the record type and the person's id.
+export function TimelineFilter({
+  active,
+  person,
+}: {
+  active: TimelineType | null;
+  person: string | null;
+}) {
   return (
     <nav
       aria-label="Show in timeline"
@@ -26,11 +32,7 @@ export function TimelineFilter({ active }: { active: TimelineType | null }) {
         return (
           <Link
             key={label}
-            href={
-              type
-                ? `${patientRoutes.records}?type=${type}`
-                : patientRoutes.records
-            }
+            href={patientRoutes.recordsFiltered({ type, person })}
             scroll={false}
             aria-current={current ? "page" : undefined}
             className={cn(

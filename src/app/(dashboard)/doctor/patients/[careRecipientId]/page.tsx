@@ -16,12 +16,14 @@ export const metadata: Metadata = {
   title: "Patient chart",
 };
 
+// One person the doctor has treated (PRO-03): a family member has their own
+// chart, apart from the account holder who booked.
 export default async function DoctorPatientChartPage({
   params,
-}: PageProps<"/doctor/patients/[patientId]">) {
+}: PageProps<"/doctor/patients/[careRecipientId]">) {
   const user = await requireRole("doctor");
-  const { patientId } = await params;
-  const chart = await getPatientChart(user.id, patientId);
+  const { careRecipientId } = await params;
+  const chart = await getPatientChart(user.id, careRecipientId);
   if (!chart) notFound();
 
   return (
@@ -30,10 +32,17 @@ export default async function DoctorPatientChartPage({
       <DashboardPageHeader
         title="Patient chart"
         description="Your visits with this patient, newest first, with your notes, the summaries you wrote, your prescriptions and the lab tests you ordered."
-        actions={<MessageButton otherId={patientId} label="Message patient" />}
+        actions={
+          <MessageButton
+            otherId={chart.patient.accountId}
+            label={
+              chart.patient.bookedBy ? "Message family" : "Message patient"
+            }
+          />
+        }
       />
       <ChartHeader chart={chart} />
-      {chart.ownProfile && <MedicalProfileCard profile={chart.ownProfile} />}
+      {chart.profile && <MedicalProfileCard profile={chart.profile} />}
       <div className="grid gap-4">
         {chart.appointments.map((appointment) => (
           <ChartVisitCard
@@ -44,7 +53,7 @@ export default async function DoctorPatientChartPage({
             prescription={chart.prescriptions[appointment.id] ?? null}
             summary={chart.summaries[appointment.id] ?? null}
             labOrder={chart.labOrders[appointment.id] ?? null}
-            profile={chart.profiles[appointment.careRecipientId] ?? null}
+            profile={chart.profile}
           />
         ))}
       </div>

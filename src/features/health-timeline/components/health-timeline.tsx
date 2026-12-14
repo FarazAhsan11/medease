@@ -15,9 +15,11 @@ import { formatMonthOfDateKey } from "@/lib/datetime";
 type HealthTimelineProps = {
   entries: Entry[];
   type: TimelineType | null;
+  // The person shown, kept when changing the type (PRO-03).
+  person: string | null;
 };
 
-export function HealthTimeline({ entries, type }: HealthTimelineProps) {
+export function HealthTimeline({ entries, type, person }: HealthTimelineProps) {
   const shown = type ? entries.filter((entry) => entry.type === type) : entries;
   const months = groupByMonth(shown);
 
@@ -27,7 +29,7 @@ export function HealthTimeline({ entries, type }: HealthTimelineProps) {
       description="Your visits, prescriptions, lab reports and documents, newest first."
     >
       <div className="grid gap-5 p-5">
-        <TimelineFilter active={type} />
+        <TimelineFilter active={type} person={person} />
         {months.length === 0 ? (
           <EmptyState
             icon={HistoryIcon}

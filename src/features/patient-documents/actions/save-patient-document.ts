@@ -42,6 +42,7 @@ export const savePatientDocument = withFormErrors<FormState, unknown>(
       p_kind: parsed.data.kind,
       p_title: parsed.data.title,
       p_document_on: parsed.data.documentOn ?? null,
+      p_care_recipient_id: parsed.data.careRecipientId ?? null,
     });
     if (error) {
       await removeStoredDocument(admin, storedPath);

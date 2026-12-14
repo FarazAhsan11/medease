@@ -101,6 +101,7 @@ export type Prescription = {
   clinicAddress: string;
   patientName: string;
   // The person treated; patientName is the account holder.
+  careRecipientId: string;
   careRecipientName: string;
   careRecipientRelation: CareRecipientRelation;
   // Copied from the treated person's profile when issued (FIX-19); weight
@@ -147,6 +148,7 @@ export type PrescriptionRow = {
   doctor_license: string;
   clinic_address: string;
   patient_name: string;
+  care_recipient_id: string;
   care_recipient_name: string;
   care_recipient_relation: CareRecipientRelation;
   patient_age_months: number | null;
@@ -178,6 +180,7 @@ export function toPrescription(row: PrescriptionRow): Prescription {
     doctorLicense: row.doctor_license,
     clinicAddress: row.clinic_address,
     patientName: row.patient_name,
+    careRecipientId: row.care_recipient_id,
     careRecipientName: row.care_recipient_name,
     careRecipientRelation: row.care_recipient_relation,
     patientAgeMonths: row.patient_age_months ?? null,

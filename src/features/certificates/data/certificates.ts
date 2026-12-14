@@ -12,12 +12,18 @@ import { createClient } from "@/lib/supabase/server";
 // Row level security limits rows to the certificate's patient and doctor;
 // the explicit filters keep queries on the right index.
 
-export async function listPatientCertificates(patientId: string) {
+// With a person, only theirs (PRO-03), filtered before the row cap.
+export async function listPatientCertificates(
+  patientId: string,
+  careRecipientId?: string | null,
+) {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from("medical_certificates")
     .select(CERTIFICATE_COLUMNS)
-    .eq("patient_id", patientId)
+    .eq("patient_id", patientId);
+  if (careRecipientId) query = query.eq("care_recipient_id", careRecipientId);
+  const { data, error } = await query
     .order("issued_at", { ascending: false })
     .limit(200)
     .returns<CertificateRow[]>();

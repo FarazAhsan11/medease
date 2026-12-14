@@ -12,6 +12,7 @@ import { UserAvatar } from "@/components/shared/user-avatar";
 import { buttonVariants } from "@/components/ui/button";
 import { doctorRoutes } from "@/config/routes";
 import type { PatientSummary } from "@/features/doctor-dashboard/lib/practice";
+import { bookedByLabel } from "@/features/family/lib/relations";
 import { formatDate, formatDateTime } from "@/lib/datetime";
 import { telHref } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
@@ -40,13 +41,22 @@ export function PatientsPanel({ patients, searching }: PatientsPanelProps) {
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {patients.map((patient) => (
         <article
-          key={patient.patientId}
+          key={patient.careRecipientId}
           className="rounded-2xl border bg-card p-5"
         >
           <div className="flex items-center gap-3">
             <UserAvatar name={patient.name} className="size-11" />
             <div className="min-w-0">
               <h3 className="truncate text-sm font-semibold">{patient.name}</h3>
+              {patient.relation !== "self" && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {bookedByLabel({
+                    patientName: patient.holderName,
+                    careRecipientName: patient.name,
+                    careRecipientRelation: patient.relation,
+                  })}
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">
                 {patient.completedVisits === 1
                   ? "1 completed visit"
@@ -100,7 +110,7 @@ export function PatientsPanel({ patients, searching }: PatientsPanelProps) {
           </div>
           {patient.seen && (
             <Link
-              href={doctorRoutes.patientChart(patient.patientId)}
+              href={doctorRoutes.patientChart(patient.careRecipientId)}
               className={buttonVariants({
                 size: "sm",
                 variant: "outline",

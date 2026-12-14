@@ -9,22 +9,27 @@ import {
   isUpcoming,
 } from "@/features/appointments/lib/appointments";
 import { countPreviousVisits } from "@/features/doctor-dashboard/lib/practice";
+import { bookedByLabel } from "@/features/family/lib/relations";
 import { getMedicalProfiles } from "@/features/medical-profile/data/medical-profiles";
 import { getDoctorPrescriptionSummaries } from "@/features/prescriptions/data/prescriptions";
 import { getLabOrders } from "@/features/lab-orders/data/lab-orders";
 import { getVisitSummaries } from "@/features/visit-summaries/data/visit-summaries";
 
-// What one doctor has for one patient: their visits together, with the notes,
-// summaries, prescriptions and lab orders the doctor wrote. Every read goes through row
-// level security, so another doctor's records never appear. Only for a patient
-// the doctor has seen: an upcoming booking alone opens nothing.
+// What one doctor has for one person treated (PRO-03): their visits together,
+// with the notes, summaries, prescriptions and lab orders the doctor wrote. A
+// child's chart is the child's, not the parent's account. Every read goes
+// through row level security, so another doctor's records never appear. Only
+// for a person the doctor has seen: an upcoming booking alone opens nothing.
 // Documents the patient uploads join once they can share them (REC-03).
-export async function getPatientChart(doctorId: string, patientId: string) {
-  if (!z.uuid().safeParse(patientId).success) return null;
+export async function getPatientChart(
+  doctorId: string,
+  careRecipientId: string,
+) {
+  if (!z.uuid().safeParse(careRecipientId).success) return null;
 
   const [appointments, prescriptions] = await Promise.all([
-    listDoctorPatientAppointments(doctorId, patientId),
-    getDoctorPrescriptionSummaries(doctorId, { patientId }),
+    listDoctorPatientAppointments(doctorId, careRecipientId),
+    getDoctorPrescriptionSummaries(doctorId, { careRecipientId }),
   ]);
   const now = Date.now();
   // Appointments come newest first.
@@ -36,19 +41,19 @@ export async function getPatientChart(doctorId: string, patientId: string) {
     getAppointmentNotes(ids),
     getVisitSummaries(ids),
     getLabOrders(ids),
-    getMedicalProfiles(appointments.map((item) => item.careRecipientId)),
+    getMedicalProfiles([careRecipientId]),
   ]);
 
-  // The newest booking has the freshest contact details.
+  // The newest booking has the freshest names and contact details.
   const [latest] = appointments;
-  // The account holder's own profile heads the chart. Family members' profiles
-  // show on their visits (PRO-03).
-  const ownProfile =
-    Object.values(profiles).find((profile) => profile.relation === "self") ??
-    null;
   return {
     patient: {
-      name: latest.patientName,
+      name: latest.careRecipientName,
+      // "Sara Khan's child" for a family member; null for the holder.
+      bookedBy: bookedByLabel(latest),
+      // The account holder books, gets the messages and is the contact.
+      accountId: latest.patientId,
+      holderName: latest.patientName,
       email: latest.patientEmail,
       phone:
         appointments.find((item) => item.patientPhone)?.patientPhone ?? null,
@@ -62,8 +67,7 @@ export async function getPatientChart(doctorId: string, patientId: string) {
     prescriptions,
     summaries,
     labOrders,
-    profiles,
-    ownProfile,
+    profile: profiles[careRecipientId] ?? null,
     previousVisits: countPreviousVisits(appointments),
   };
 }

@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const SUMMARY_COLUMNS = `id, booking_id, created_at, released_at, signer_name, signer_title,
   corrects_report_id, correction_reason,
-  lab_bookings (lab_name, timezone, care_recipient_name, care_recipient_relation,
+  lab_bookings (lab_name, timezone, care_recipient_id, care_recipient_name, care_recipient_relation,
     lab_booking_items (name))`;
 
 export const PUBLISHED_REPORTS_SHOWN = 20;

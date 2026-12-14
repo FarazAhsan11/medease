@@ -15,12 +15,19 @@ export const APPOINTMENT_COLUMNS =
 // Row level security already limits rows to the signed-in user; the explicit
 // filters keep queries on the right index.
 
-export async function listPatientAppointments(patientId: string) {
+// With a person, only the visits for them (PRO-03), filtered in the query so
+// the row cap never hides them.
+export async function listPatientAppointments(
+  patientId: string,
+  careRecipientId?: string | null,
+) {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from("appointments")
     .select(APPOINTMENT_COLUMNS)
-    .eq("patient_id", patientId)
+    .eq("patient_id", patientId);
+  if (careRecipientId) query = query.eq("care_recipient_id", careRecipientId);
+  const { data, error } = await query
     .order("starts_at", { ascending: false })
     .limit(200)
     .returns<AppointmentRow[]>();
@@ -49,17 +56,17 @@ export async function listDoctorAppointments(
   return data.map(toAppointment);
 }
 
-// A doctor's appointments with one patient, newest first.
+// One doctor's appointments with one person treated (PRO-03), newest first.
 export async function listDoctorPatientAppointments(
   doctorId: string,
-  patientId: string,
+  careRecipientId: string,
 ) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("appointments")
     .select(APPOINTMENT_COLUMNS)
     .eq("doctor_id", doctorId)
-    .eq("patient_id", patientId)
+    .eq("care_recipient_id", careRecipientId)
     .order("starts_at", { ascending: false })
     .limit(500)
     .returns<AppointmentRow[]>();

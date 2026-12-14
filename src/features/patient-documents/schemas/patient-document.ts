@@ -20,6 +20,12 @@ const documentDetails = {
     .min(1, "Give the document a name.")
     .max(MAX_DOCUMENT_TITLE, `Use ${MAX_DOCUMENT_TITLE} characters or fewer.`),
   kind: z.enum(patientDocumentKinds, "Choose a type."),
+  // Who it's about (PRO-03); the account holder when left out. The database
+  // checks the person is on the account.
+  careRecipientId: z.preprocess(
+    emptyToUndefined,
+    z.uuid("Choose who it's about.").optional(),
+  ),
   // The database refuses dates after tomorrow, which allows for time zones.
   documentOn: z.preprocess(
     emptyToUndefined,

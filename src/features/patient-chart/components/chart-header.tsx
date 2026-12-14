@@ -15,9 +15,21 @@ export function ChartHeader({ chart }: { chart: PatientChart }) {
       <div className="min-w-0">
         <div className="flex items-center gap-3">
           <UserAvatar name={patient.name} className="size-12" />
-          <h2 className="truncate text-base font-semibold">{patient.name}</h2>
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-semibold">{patient.name}</h2>
+            {patient.bookedBy && (
+              <p className="truncate text-sm text-muted-foreground">
+                {patient.bookedBy}
+              </p>
+            )}
+          </div>
         </div>
         <div className="mt-4 grid gap-1.5 text-sm">
+          {patient.bookedBy && (
+            <p className="text-xs text-muted-foreground">
+              Contact: {patient.holderName}
+            </p>
+          )}
           <a
             href={`mailto:${patient.email}`}
             className="flex min-w-0 items-center gap-2 text-primary hover:underline"

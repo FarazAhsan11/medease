@@ -10,18 +10,24 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 const PRESCRIPTION_COLUMNS =
-  "id, appointment_id, doctor_id, patient_id, status, diagnosis, advice, doctor_name, doctor_specialization, doctor_license, clinic_address, patient_name, care_recipient_name, care_recipient_relation, patient_age_months, patient_gender, patient_weight_kg, doctor_signature_path, timezone, replaces_id, issued_at, verification_code, cancelled_at, cancellation_reason, prescription_items(id, sort_order, medicine, strength, form, dose, frequency, dose_times, meal, duration_days, instructions)";
+  "id, appointment_id, doctor_id, patient_id, status, diagnosis, advice, doctor_name, doctor_specialization, doctor_license, clinic_address, patient_name, care_recipient_id, care_recipient_name, care_recipient_relation, patient_age_months, patient_gender, patient_weight_kg, doctor_signature_path, timezone, replaces_id, issued_at, verification_code, cancelled_at, cancellation_reason, prescription_items(id, sort_order, medicine, strength, form, dose, frequency, dose_times, meal, duration_days, instructions)";
 
 // Row level security already limits rows to the prescription's own patient
 // and doctor; the explicit filters keep queries on the right index.
 // Replaced versions are history only, so lists leave them out.
 
-export async function listPatientPrescriptions(patientId: string) {
+// With a person, only theirs (PRO-03), filtered before the row cap.
+export async function listPatientPrescriptions(
+  patientId: string,
+  careRecipientId?: string | null,
+) {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from("prescriptions")
     .select(PRESCRIPTION_COLUMNS)
-    .eq("patient_id", patientId)
+    .eq("patient_id", patientId);
+  if (careRecipientId) query = query.eq("care_recipient_id", careRecipientId);
+  const { data, error } = await query
     .neq("status", "replaced")
     .order("issued_at", { ascending: false })
     .limit(200)
@@ -87,7 +93,7 @@ type SummaryRow = {
 // appointments on one page of a list.
 export async function getDoctorPrescriptionSummaries(
   doctorId: string,
-  filter: { patientId: string } | { appointmentIds: string[] },
+  filter: { careRecipientId: string } | { appointmentIds: string[] },
 ) {
   if ("appointmentIds" in filter && filter.appointmentIds.length === 0) {
     return {};
@@ -101,8 +107,8 @@ export async function getDoctorPrescriptionSummaries(
     )
     .eq("doctor_id", doctorId);
   query =
-    "patientId" in filter
-      ? query.eq("patient_id", filter.patientId)
+    "careRecipientId" in filter
+      ? query.eq("care_recipient_id", filter.careRecipientId)
       : query.in("appointment_id", filter.appointmentIds);
 
   const { data, error } = await query

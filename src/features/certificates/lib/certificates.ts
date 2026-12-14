@@ -49,6 +49,7 @@ export type Certificate = {
   doctorSpecialization: string;
   doctorLicense: string;
   clinicAddress: string;
+  careRecipientId: string;
   careRecipientName: string;
   careRecipientRelation: CareRecipientRelation;
   timezone: string;
@@ -73,6 +74,7 @@ export type CertificateRow = {
   doctor_specialization: string;
   doctor_license: string;
   clinic_address: string;
+  care_recipient_id: string;
   care_recipient_name: string;
   care_recipient_relation: CareRecipientRelation;
   timezone: string;
@@ -83,7 +85,7 @@ export type CertificateRow = {
 };
 
 export const CERTIFICATE_COLUMNS =
-  "id, appointment_id, doctor_id, patient_id, kind, assessed_on, starts_on, ends_on, remark, status, doctor_name, doctor_specialization, doctor_license, clinic_address, care_recipient_name, care_recipient_relation, timezone, verification_code, issued_at, cancelled_at, cancellation_reason";
+  "id, appointment_id, doctor_id, patient_id, kind, assessed_on, starts_on, ends_on, remark, status, doctor_name, doctor_specialization, doctor_license, clinic_address, care_recipient_id, care_recipient_name, care_recipient_relation, timezone, verification_code, issued_at, cancelled_at, cancellation_reason";
 
 export const toCertificate = (row: CertificateRow): Certificate => ({
   id: row.id,
@@ -100,6 +102,7 @@ export const toCertificate = (row: CertificateRow): Certificate => ({
   doctorSpecialization: row.doctor_specialization,
   doctorLicense: row.doctor_license,
   clinicAddress: row.clinic_address,
+  careRecipientId: row.care_recipient_id,
   careRecipientName: row.care_recipient_name,
   careRecipientRelation: row.care_recipient_relation,
   timezone: row.timezone,

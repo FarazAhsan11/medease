@@ -25,13 +25,23 @@ import {
   MAX_DOCUMENT_TITLE,
   patientDocumentKinds,
 } from "@/features/patient-documents/lib/document-rules";
+import type { Person } from "@/features/family/lib/people";
 import { uploadPatientDocument } from "@/features/patient-documents/lib/upload-patient-document";
 import { useFormAction } from "@/hooks/use-form-action";
 import { initialFormState } from "@/lib/form-state";
 
 const id = (field: string) => `document-${field}`;
 
-export function UploadDocumentSheet() {
+type UploadDocumentSheetProps = {
+  // Everyone on the account; the one shown is chosen first (PRO-03).
+  people: Person[];
+  person: Person | null;
+};
+
+export function UploadDocumentSheet({
+  people,
+  person,
+}: UploadDocumentSheetProps) {
   const [open, setOpen] = useState(false);
   const { pending, onSubmit, fieldError } = useFormAction(
     uploadPatientDocument,
@@ -50,7 +60,9 @@ export function UploadDocumentSheet() {
       <SheetContent className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader className="border-b">
           <SheetTitle>Upload a document</SheetTitle>
-          <SheetDescription>Only you can see your documents.</SheetDescription>
+          <SheetDescription>
+            Only you can see the documents you upload.
+          </SheetDescription>
         </SheetHeader>
         <form
           method="post"
@@ -72,6 +84,32 @@ export function UploadDocumentSheet() {
               {...fieldErrorProps(id("file"), fieldError("file"))}
             />
           </FormField>
+          {people.length > 1 && (
+            <FormField
+              id={id("person")}
+              label="Who is it about?"
+              error={fieldError("careRecipientId")}
+            >
+              <NativeSelect
+                id={id("person")}
+                name="careRecipientId"
+                defaultValue={person?.id ?? people[0].id}
+                className="w-full"
+                {...fieldErrorProps(
+                  id("person"),
+                  fieldError("careRecipientId"),
+                )}
+              >
+                {people.map((item) => (
+                  <NativeSelectOption key={item.id} value={item.id}>
+                    {item.relation === "self"
+                      ? `You (${item.name})`
+                      : item.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </FormField>
+          )}
           <FormField id={id("title")} label="Name" error={fieldError("title")}>
             <Input
               id={id("title")}
