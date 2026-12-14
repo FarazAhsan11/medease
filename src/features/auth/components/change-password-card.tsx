@@ -8,6 +8,7 @@ import { PanelCard } from "@/components/shared/panel-card";
 import { Button } from "@/components/ui/button";
 import { changePassword } from "@/features/auth/actions/change-password";
 import { PasswordInput } from "@/features/auth/components/password-input";
+import { NewPasswordInput } from "@/features/auth/components/new-password-input";
 import { useFormAction } from "@/hooks/use-form-action";
 import { initialFormState } from "@/lib/form-state";
 
@@ -50,10 +51,9 @@ export function ChangePasswordCard() {
             label="New password"
             error={fieldError("password")}
           >
-            <PasswordInput
+            <NewPasswordInput
               id="new-password"
               name="password"
-              autoComplete="new-password"
               required
               {...fieldErrorProps("new-password", fieldError("password"))}
             />

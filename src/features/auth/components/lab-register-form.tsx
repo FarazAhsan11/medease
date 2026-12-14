@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { signUpLab } from "@/features/auth/actions/sign-up";
 import { AuthFooterLink } from "@/features/auth/components/auth-footer-link";
 import { AuthSubmitButton } from "@/features/auth/components/auth-submit-button";
-import { PasswordInput } from "@/features/auth/components/password-input";
+import { NewPasswordInput } from "@/features/auth/components/new-password-input";
 import { SignUpConfirmation } from "@/features/auth/components/sign-up-confirmation";
 import { labServices } from "@/features/auth/data/registration-options";
 import { ConsentFields } from "@/features/consent/components/consent-fields";
@@ -135,13 +135,11 @@ export function LabRegisterForm() {
         <FormField
           id="lab-password"
           label="Password"
-          hint="At least 8 characters."
           error={fieldError("password")}
         >
-          <PasswordInput
+          <NewPasswordInput
             id="lab-password"
             name="password"
-            autoComplete="new-password"
             required
             {...fieldErrorProps("lab-password", fieldError("password"))}
           />

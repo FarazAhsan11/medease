@@ -3,6 +3,7 @@
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 
 import { authFormError } from "@/features/auth/lib/auth-error";
+import { breachedPasswordError } from "@/features/auth/lib/breached-password.server";
 import { changePasswordSchema } from "@/features/auth/schemas/password";
 import { getSessionUser } from "@/lib/auth/session";
 import { getPublicEnv } from "@/lib/env";
@@ -58,6 +59,9 @@ export const changePassword = withFormErrors(
       };
     }
     if (verifyError) return authFormError(verifyError);
+
+    const breached = await breachedPasswordError(parsed.data.password);
+    if (breached) return breached;
 
     const supabase = await createClient();
     const { error } = await supabase.auth.updateUser({

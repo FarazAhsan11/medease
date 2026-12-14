@@ -1,6 +1,6 @@
 import { FormField, fieldErrorProps } from "@/components/shared/form-field";
 import { Input } from "@/components/ui/input";
-import { PasswordInput } from "@/features/auth/components/password-input";
+import { NewPasswordInput } from "@/features/auth/components/new-password-input";
 import { PhoneInput } from "@/components/shared/phone-input";
 
 type AccountFieldsProps = {
@@ -74,13 +74,11 @@ export function AccountFields({ idPrefix, fieldError }: AccountFieldsProps) {
       <FormField
         id={ids.password}
         label="Password"
-        hint="At least 8 characters."
         error={fieldError("password")}
       >
-        <PasswordInput
+        <NewPasswordInput
           id={ids.password}
           name="password"
-          autoComplete="new-password"
           required
           {...fieldErrorProps(ids.password, fieldError("password"))}
         />

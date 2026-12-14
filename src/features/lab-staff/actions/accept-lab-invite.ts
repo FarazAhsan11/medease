@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { dashboards } from "@/config/dashboards";
 import { authFormError } from "@/features/auth/lib/auth-error";
+import { breachedPasswordError } from "@/features/auth/lib/breached-password.server";
 import {
   consumeAuthToken,
   restoreAuthToken,
@@ -30,6 +31,14 @@ export const acceptLabInvite = withFormErrors(
     const { token, password } = parsed.data;
     const userId = await consumeAuthToken(token, "lab_invite");
     if (!userId) return formError(EXPIRED_MESSAGE, "token_expired");
+
+    // Checked once the link is known to be good; a refused password puts the
+    // token back so the same link still works.
+    const breached = await breachedPasswordError(password);
+    if (breached) {
+      await restoreAuthToken(token);
+      return breached;
+    }
 
     // Withdrawn meanwhile: leave the account as it is, without a password.
     if (!(await getLabInviteDetails(userId))) {

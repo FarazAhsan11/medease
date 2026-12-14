@@ -4,6 +4,7 @@ import { FormField, fieldErrorProps } from "@/components/shared/form-field";
 import { resetPassword } from "@/features/auth/actions/reset-password";
 import { AuthSubmitButton } from "@/features/auth/components/auth-submit-button";
 import { PasswordInput } from "@/features/auth/components/password-input";
+import { NewPasswordInput } from "@/features/auth/components/new-password-input";
 import { useFormAction } from "@/hooks/use-form-action";
 import { initialFormState, type FormState } from "@/lib/form-state";
 
@@ -30,13 +31,11 @@ export function ResetPasswordForm({
       <FormField
         id="new-password"
         label="New password"
-        hint="At least 8 characters."
         error={fieldError("password")}
       >
-        <PasswordInput
+        <NewPasswordInput
           id="new-password"
           name="password"
-          autoComplete="new-password"
           required
           {...fieldErrorProps("new-password", fieldError("password"))}
         />

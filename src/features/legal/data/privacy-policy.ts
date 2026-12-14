@@ -9,7 +9,7 @@ export const privacyPolicy: LegalDocument = {
   title: "Privacy Policy",
   summary: `What personal data ${name} holds, why we hold it, who can see it and how long we keep it.`,
   version: "1.4",
-  updated: "10 December 2026",
+  updated: "14 December 2026",
   sections: [
     {
       title: "Who we are",
@@ -186,6 +186,7 @@ export const privacyPolicy: LegalDocument = {
       title: "Security",
       body: [
         "Data is encrypted in transit, and database rules decide who can read each record. Doctors, labs and administrators must use two-factor sign-in, and patients can turn it on. Video calls run directly between the two browsers, encrypted, and are not recorded.",
+        "When you choose a password, we check that it has not appeared in a known data breach, using the Have I Been Pwned service. Only the first five characters of a one-way code made from the password are sent, never the password itself or anything that identifies you.",
         "No system is completely secure. If a breach puts your data at risk, we will tell you and the relevant authorities, aiming to do so within 72 hours.",
       ],
     },

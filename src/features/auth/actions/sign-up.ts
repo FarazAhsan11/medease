@@ -2,6 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { breachedPasswordError } from "@/features/auth/lib/breached-password.server";
 import { createAccount } from "@/features/auth/lib/create-account";
 import {
   doctorSignUpSchema,
@@ -17,10 +18,14 @@ import {
   rateLimits,
 } from "@/lib/rate-limit.server";
 
-const signUpBlocked = async () =>
-  (await isIpRateLimited(rateLimits.signUpIp))
-    ? formError(RATE_LIMITED_MESSAGE, "rate_limited")
-    : null;
+// The rate limit first, so the breach lookup can't be used to test passwords
+// in bulk.
+async function signUpBlocked(password: string) {
+  if (await isIpRateLimited(rateLimits.signUpIp)) {
+    return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+  }
+  return breachedPasswordError(password);
+}
 
 async function insertProfile(
   admin: SupabaseClient,
@@ -50,7 +55,7 @@ export const signUpPatient = withFormErrors(
     const parsed = patientSignUpSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return validationError(parsed.error);
 
-    const blocked = await signUpBlocked();
+    const blocked = await signUpBlocked(parsed.data.password);
     if (blocked) return blocked;
 
     const { firstName, lastName, email, phone, password } = parsed.data;
@@ -81,7 +86,7 @@ export const signUpDoctor = withFormErrors(
     const parsed = doctorSignUpSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return validationError(parsed.error);
 
-    const blocked = await signUpBlocked();
+    const blocked = await signUpBlocked(parsed.data.password);
     if (blocked) return blocked;
 
     const { firstName, lastName, email, password } = parsed.data;
@@ -118,7 +123,7 @@ export const signUpLab = withFormErrors(
     });
     if (!parsed.success) return validationError(parsed.error);
 
-    const blocked = await signUpBlocked();
+    const blocked = await signUpBlocked(parsed.data.password);
     if (blocked) return blocked;
 
     const { labName, email, password } = parsed.data;
