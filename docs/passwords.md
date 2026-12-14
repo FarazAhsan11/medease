@@ -19,7 +19,7 @@ Every new-password field uses `NewPasswordInput`, which shows a live hint under 
 - **Our own check, not Supabase's setting.** Supabase's leaked-password protection is on the Pro plan only, and its docs describe it for sign-up and password changes. Our accounts are created and reset through the admin API (`createUser`, `updateUserById`), so we can't rely on it covering them. Turning it on later as well does no harm: `authFormError` already words its `pwned` error.
 - **Have I Been Pwned's range API.** Only the first 5 characters of the password's SHA-1 leave the server (k-anonymity), with `Add-Padding: true` so the answer's size doesn't hint at the match, and the padding entries (count 0) are ignored. The API is free, needs no key and isn't rate limited. No personal data is sent, so it isn't in the privacy policy's provider table; the Security section mentions it.
 - **Fail open.** If the lookup fails or takes over 3 seconds, the password is accepted, so an outage of the service doesn't stop sign-ups or resets.
-- **8 characters, not 15.** NIST SP 800-63B-4 asks for 15 when a password is the only factor and 8 otherwise, and for a check against breached passwords instead of composition rules. Doctors, labs and admins always use two-factor; patients can turn it on. Moving patients to 15, or nudging them to two-factor, is a product decision left open.
+- **8 characters, not 15.** NIST SP 800-63B-4 asks for 15 when a password is the only factor and 8 otherwise, and for a check against breached passwords instead of composition rules. Doctors, labs and admins always use two-factor; patients can turn it on. Decided 2026-12-14: patients keep the 8-character minimum, with or without two-factor.
 
 ## Sources
 
