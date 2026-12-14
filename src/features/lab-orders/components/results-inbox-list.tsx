@@ -1,6 +1,7 @@
-import { ChevronRightIcon, FlaskConicalIcon } from "lucide-react";
+import { FlaskConicalIcon } from "lucide-react";
 import Link from "next/link";
 
+import { CursorPager } from "@/components/shared/cursor-pager";
 import { EmptyState } from "@/components/shared/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { doctorRoutes } from "@/config/routes";
@@ -77,36 +78,15 @@ export function ResultsInboxList({
           <ResultsInboxItem key={result.reportId} result={result} now={now} />
         ))}
       </ul>
-      {(more || paged) && (
-        <nav
-          aria-label="More results"
-          className="flex flex-wrap items-center justify-between gap-2"
-        >
-          {paged ? (
-            <Link
-              href={pageHref(reviewed)}
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
-            >
-              Back to the start
-            </Link>
-          ) : (
-            <span />
-          )}
-          {more && last && (
-            <Link
-              href={pageHref(reviewed, inboxCursor(last, reviewed))}
-              className={buttonVariants({
-                variant: "outline",
-                size: "sm",
-                className: "gap-1",
-              })}
-            >
-              {reviewed ? "Older results" : "Next results"}
-              <ChevronRightIcon aria-hidden />
-            </Link>
-          )}
-        </nav>
-      )}
+      <CursorPager
+        label="More results"
+        startHref={pageHref(reviewed)}
+        nextHref={
+          more && last ? pageHref(reviewed, inboxCursor(last, reviewed)) : null
+        }
+        nextLabel={reviewed ? "Older results" : "Next results"}
+        paged={paged}
+      />
     </div>
   );
 }

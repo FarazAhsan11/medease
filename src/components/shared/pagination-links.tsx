@@ -27,6 +27,24 @@ function pageHref(
   return query ? `${basePath}?${query}` : basePath;
 }
 
+// The first and last pages, and two either side of the current one, with
+// gaps marked: a long list keeps a short row of links.
+function visiblePages(current: number, totalPages: number) {
+  const pages: (number | "gap")[] = [];
+  for (let number = 1; number <= totalPages; number++) {
+    if (
+      number === 1 ||
+      number === totalPages ||
+      Math.abs(number - current) <= 2
+    ) {
+      pages.push(number);
+    } else if (pages.at(-1) !== "gap") {
+      pages.push("gap");
+    }
+  }
+  return pages;
+}
+
 // Numbered page links for a list whose filters live in the URL.
 export function PaginationLinks({
   basePath,
@@ -37,7 +55,7 @@ export function PaginationLinks({
   if (totalPages <= 1) return null;
 
   const current = Math.min(page, totalPages);
-  const pages = Array.from({ length: totalPages }, (_, index) => index + 1);
+  const pages = visiblePages(current, totalPages);
   const edge = (target: number, label: string, icon: ReactNode) => {
     const content =
       label === "Next" ? (
@@ -82,19 +100,29 @@ export function PaginationLinks({
       className="mt-8 flex flex-wrap items-center justify-center gap-1"
     >
       {edge(current - 1, "Previous", <ChevronLeftIcon aria-hidden />)}
-      {pages.map((number) => (
-        <Link
-          key={number}
-          href={pageHref(basePath, params, number)}
-          aria-current={number === current ? "page" : undefined}
-          className={buttonVariants({
-            size: "icon-sm",
-            variant: number === current ? "default" : "ghost",
-          })}
-        >
-          {number}
-        </Link>
-      ))}
+      {pages.map((number, index) =>
+        number === "gap" ? (
+          <span
+            key={`gap-${index}`}
+            aria-hidden
+            className="px-1 text-sm text-muted-foreground"
+          >
+            …
+          </span>
+        ) : (
+          <Link
+            key={number}
+            href={pageHref(basePath, params, number)}
+            aria-current={number === current ? "page" : undefined}
+            className={buttonVariants({
+              size: "icon-sm",
+              variant: number === current ? "default" : "ghost",
+            })}
+          >
+            {number}
+          </Link>
+        ),
+      )}
       {edge(current + 1, "Next", <ChevronRightIcon aria-hidden />)}
     </nav>
   );

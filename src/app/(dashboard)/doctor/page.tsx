@@ -13,61 +13,44 @@ import { StatGrid } from "@/components/shared/stat-grid";
 import { VerificationBanner } from "@/components/shared/verification-banner";
 import { buttonVariants } from "@/components/ui/button";
 import { doctorRoutes } from "@/config/routes";
-import { getAppointmentNotes } from "@/features/appointments/data/appointment-notes";
-import { listDoctorAppointments } from "@/features/appointments/data/appointments";
+import { isActive } from "@/features/appointments/lib/appointments";
 import { AppointmentsPanel } from "@/features/doctor-dashboard/components/appointments-panel";
+import { visitsHref } from "@/features/doctor-dashboard/components/visits-tabs";
 import {
-  countPreviousVisits,
-  groupDoctorAppointments,
-  isToday,
-  startingWithin,
-  summarizePatients,
-} from "@/features/doctor-dashboard/lib/practice";
+  countDoctorAppointments,
+  getDoctorAppointmentsPage,
+} from "@/features/doctor-dashboard/data/doctor-lists";
+import { getVisitDetails } from "@/features/doctor-dashboard/data/visit-details";
 import { getDoctorVerification } from "@/features/doctor-verification/data/verification";
 import { doctorBannerText } from "@/features/doctor-verification/lib/verification";
-import { getDoctorPrescriptionSummaries } from "@/features/prescriptions/data/prescriptions";
 import {
   RECENT_MESSAGES_SHOWN,
   RecentMessagesCard,
 } from "@/features/messaging/components/recent-messages-card";
 import { listConversations } from "@/features/messaging/data/messaging";
-import { getMedicalProfiles } from "@/features/medical-profile/data/medical-profiles";
-import {
-  countResultsToReview,
-  getLabOrders,
-} from "@/features/lab-orders/data/lab-orders";
-import { getVisitSummaries } from "@/features/visit-summaries/data/visit-summaries";
+import { countResultsToReview } from "@/features/lab-orders/data/lab-orders";
 import { requireRole } from "@/lib/auth/session";
 import { formatTime } from "@/lib/datetime";
 
 export default async function DoctorOverviewPage() {
   const user = await requireRole("doctor");
-  const [appointments, prescriptions, verification, conversations, toReview] =
+  const [today, next, counts, verification, conversations, toReview] =
     await Promise.all([
-      listDoctorAppointments(user.id),
-      getDoctorPrescriptionSummaries(user.id),
+      // The whole day: 10-minute slots make at most 144 bookings.
+      getDoctorAppointmentsPage("today", { limit: 499 }),
+      getDoctorAppointmentsPage("upcoming", { limit: 1 }),
+      countDoctorAppointments(),
       getDoctorVerification(user.id),
       listConversations("doctor", RECENT_MESSAGES_SHOWN),
       countResultsToReview(),
     ]);
-  const { upcoming, needsOutcome } = groupDoctorAppointments(appointments);
-
-  const today = appointments.filter((item) => isToday(item));
-  const activeToday = today.filter((item) => item.status !== "cancelled");
-  const nextToday = upcoming.find((item) => isToday(item));
-  const thisWeek = startingWithin(upcoming, 7);
-  const todayIds = today.map((item) => item.id);
-  const [notes, summaries, labOrders, profiles] = await Promise.all([
-    getAppointmentNotes(todayIds),
-    getVisitSummaries(todayIds),
-    getLabOrders(todayIds),
-    getMedicalProfiles(today.map((item) => item.careRecipientId)),
-  ]);
+  const nextToday = today.appointments.find((item) => isActive(item));
+  const details = await getVisitDetails(user.id, today.appointments);
 
   const stats: Stat[] = [
     {
       label: "Today's appointments",
-      value: String(activeToday.length),
+      value: String(counts.today),
       hint: nextToday
         ? `Next at ${formatTime(nextToday.startsAt, nextToday.timezone)}`
         : "Nothing else today",
@@ -75,22 +58,23 @@ export default async function DoctorOverviewPage() {
     },
     {
       label: "Next 7 days",
-      value: String(thisWeek.length),
-      hint: `${upcoming.length} upcoming in total`,
+      value: String(counts.nextWeek),
+      hint: `${counts.upcoming} upcoming in total`,
       icon: CalendarClockIcon,
     },
     {
       label: "Patients",
-      value: String(summarizePatients(appointments).length),
+      value: String(counts.patients),
       hint: "Everyone who has booked you",
       icon: UsersIcon,
     },
     {
       label: "Needs outcome",
-      value: String(needsOutcome.length),
+      value: String(counts.needsOutcome),
       hint:
-        needsOutcome.length > 0 ? "Mark completed or no-show" : "All caught up",
+        counts.needsOutcome > 0 ? "Mark completed or no-show" : "All caught up",
       icon: ClipboardCheckIcon,
+      href: visitsHref("needsOutcome"),
     },
     {
       label: "Results to review",
@@ -129,14 +113,9 @@ export default async function DoctorOverviewPage() {
       )}
       <StatGrid stats={stats} />
       <AppointmentsPanel
-        appointments={today}
-        notes={notes}
-        previousVisits={countPreviousVisits(appointments)}
-        prescriptions={prescriptions}
-        summaries={summaries}
-        labOrders={labOrders}
-        profiles={profiles}
-        nextAppointment={upcoming[0] ?? null}
+        appointments={today.appointments}
+        {...details}
+        nextAppointment={next.appointments[0] ?? null}
       />
       <RecentMessagesCard
         userId={user.id}

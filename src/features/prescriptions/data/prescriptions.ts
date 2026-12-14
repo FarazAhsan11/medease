@@ -83,11 +83,16 @@ type SummaryRow = {
 };
 
 // For a doctor's appointment lists, keyed by appointment id: the active
-// prescription, or else the latest cancelled one. Optionally for one patient.
+// prescription, or else the latest cancelled one. For one patient, or for the
+// appointments on one page of a list.
 export async function getDoctorPrescriptionSummaries(
   doctorId: string,
-  { patientId }: { patientId?: string } = {},
+  filter: { patientId: string } | { appointmentIds: string[] },
 ) {
+  if ("appointmentIds" in filter && filter.appointmentIds.length === 0) {
+    return {};
+  }
+
   const supabase = await createClient();
   let query = supabase
     .from("prescriptions")
@@ -95,7 +100,10 @@ export async function getDoctorPrescriptionSummaries(
       "id, appointment_id, status, issued_at, prescription_items(medicine, sort_order)",
     )
     .eq("doctor_id", doctorId);
-  if (patientId) query = query.eq("patient_id", patientId);
+  query =
+    "patientId" in filter
+      ? query.eq("patient_id", filter.patientId)
+      : query.in("appointment_id", filter.appointmentIds);
 
   const { data, error } = await query
     .neq("status", "replaced")

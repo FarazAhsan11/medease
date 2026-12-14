@@ -14713,6 +14713,250 @@ async function testLabProfile({ patient }) {
   );
 }
 
+async function testDoctorLists({ patient, secondPatient, thirdPatient }) {
+  section("The doctor's paged lists (FIX-22)");
+
+  const doctor = await createDoctor();
+  const otherDoctor = await createDoctor();
+  const inCaller = (result) => ({ ...result, fn: "doctor_caller" });
+  const list = (caller, view, fields = {}) =>
+    rpc(caller, "get_doctor_appointments", { p_view: view, ...fields });
+  const ids = async (view, fields) =>
+    ((await list(doctor, view, fields)).data ?? []).map((row) => row.id);
+  const counts = async (caller = doctor) =>
+    (await rpc(caller, "count_doctor_appointments")).data?.[0]
+      ?.count_doctor_appointments;
+  const patients = (caller, fields = {}) =>
+    rpc(caller, "get_doctor_patients", fields);
+
+  refused(
+    "a patient can't list a doctor's appointments",
+    inCaller(await list(patient, "upcoming")),
+    "not_doctor",
+  );
+  refused(
+    "the lists need a second factor",
+    inCaller(await list({ ...doctor, aal: "aal1" }, "upcoming")),
+    "second_factor_required",
+  );
+  denied("a guest can't list them", await list(null, "upcoming"));
+  refused("an unknown tab", await list(doctor, "all"), "invalid_view");
+  refused(
+    "a cursor needs both its time and id",
+    await list(doctor, "past", { p_cursor_at: new Date().toISOString() }),
+    "invalid_cursor",
+  );
+  check(
+    "a new doctor's counts are all zero",
+    Object.values((await counts()) ?? { x: 1 }).every((value) => value === 0),
+    JSON.stringify(await counts()),
+  );
+
+  // Two hours in the future, ten minutes in (call open), two hours ago
+  // (needs an outcome), a completed and a no-show visit, a cancelled one, and
+  // one with another doctor.
+  const soon = await createAppointment(doctor, patient, { from: 120 });
+  const later = await createAppointment(doctor, secondPatient, {
+    from: 3 * 24 * 60,
+  });
+  const farOff = await createAppointment(doctor, thirdPatient, {
+    from: 9 * 24 * 60,
+  });
+  const ongoing = await createAppointment(doctor, secondPatient, {
+    from: -10,
+  });
+  const unmarked = await createAppointment(doctor, patient, { from: -120 });
+  const completed = await createAppointment(doctor, patient, {
+    from: -3 * 24 * 60,
+    status: "completed",
+  });
+  const missed = await createAppointment(doctor, thirdPatient, {
+    from: -2 * 24 * 60,
+    status: "no_show",
+  });
+  const cancelled = await createAppointment(doctor, secondPatient, {
+    from: -24 * 60,
+    status: "cancelled",
+  });
+  await createAppointment(otherDoctor, patient, {
+    from: -5 * 24 * 60,
+    status: "completed",
+  });
+
+  const upcoming = await ids("upcoming");
+  check(
+    "upcoming keeps an open call and runs soonest first",
+    JSON.stringify(upcoming) ===
+      JSON.stringify([ongoing, soon, later, farOff]),
+  );
+  check(
+    "needs outcome holds a booking whose call window closed",
+    JSON.stringify(await ids("needs_outcome")) === JSON.stringify([unmarked]),
+  );
+  check(
+    "past runs newest first",
+    JSON.stringify(await ids("past")) === JSON.stringify([missed, completed]),
+  );
+  check(
+    "cancelled holds only cancelled bookings",
+    JSON.stringify(await ids("cancelled")) === JSON.stringify([cancelled]),
+  );
+  check(
+    "another doctor sees none of them",
+    (await list(otherDoctor, "upcoming")).data?.length === 0,
+  );
+
+  const firstPage = (await list(doctor, "upcoming", { p_limit: 2 })).data;
+  const last = firstPage.at(-1);
+  check(
+    "the next page starts after the cursor",
+    JSON.stringify(
+      await ids("upcoming", {
+        p_cursor_at: last.starts_at,
+        p_cursor_id: last.id,
+      }),
+    ) === JSON.stringify([later, farOff]),
+  );
+  const pastFirst = (await list(doctor, "past", { p_limit: 1 })).data[0];
+  check(
+    "newest-first tabs page backwards in time",
+    JSON.stringify(
+      await ids("past", {
+        p_cursor_at: pastFirst.starts_at,
+        p_cursor_id: pastFirst.id,
+      }),
+    ) === JSON.stringify([completed]),
+  );
+
+  // Which of the recent bookings fall today in Karachi depends on the hour.
+  const karachiDay = (offsetMinutes) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(
+      new Date(Date.now() + offsetMinutes * MINUTE),
+    );
+  const todayKey = karachiDay(0);
+  const today = await ids("today");
+  check(
+    "today lists today's bookings in the doctor's timezone",
+    [
+      [ongoing, -10],
+      [unmarked, -120],
+      [soon, 120],
+    ].every(
+      ([id, offset]) => today.includes(id) === (karachiDay(offset) === todayKey),
+    ) &&
+      !today.includes(later) &&
+      !today.includes(completed),
+  );
+
+  const numbers = await counts();
+  check(
+    "counts match the tabs",
+    numbers?.upcoming === 4 &&
+      numbers.needs_outcome === 1 &&
+      numbers.past === 2 &&
+      numbers.cancelled === 1 &&
+      numbers.next_week === 3 &&
+      numbers.patients === 3,
+    JSON.stringify(numbers),
+  );
+  refused(
+    "a patient can't count them",
+    inCaller(await rpc(patient, "count_doctor_appointments")),
+    "not_doctor",
+  );
+
+  section("Previous visits (FIX-22)");
+
+  const previous = async (caller, appointmentIds) =>
+    Object.fromEntries(
+      (
+        (await rpc(caller, "count_previous_visits", {
+          p_appointment_ids: appointmentIds,
+        })).data ?? []
+      ).map((row) => [row.appointment_id, row.previous_visits]),
+    );
+  const before = await previous(doctor, [soon, unmarked, completed, later]);
+  check(
+    "counts completed visits with this doctor before each booking",
+    before[soon] === 1 &&
+      before[unmarked] === 1 &&
+      before[completed] === 0 &&
+      before[later] === 0,
+    JSON.stringify(before),
+  );
+  check(
+    "another doctor's bookings are left out",
+    Object.keys(await previous(otherDoctor, [soon])).length === 0,
+  );
+  refused(
+    "at most 500 bookings at a time",
+    await rpc(doctor, "count_previous_visits", {
+      p_appointment_ids: Array.from({ length: 501 }, () => randomUUID()),
+    }),
+    "too_many_appointments",
+  );
+
+  section("Patients list (FIX-22)");
+
+  await db.query(
+    `update public.appointments set patient_name = 'Zara Khan',
+       patient_phone = '+923331234567'
+     where id = $1`,
+    [farOff],
+  );
+  const all = (await patients(doctor)).data ?? [];
+  check(
+    "one row per patient, with the total",
+    all.length === 3 && all.every((row) => row.total_count === 3),
+  );
+  const zara = all.find((row) => row.patient_id === thirdPatient.id);
+  check(
+    "name and phone come from the newest booking",
+    zara?.name === "Zara Khan" && zara.phone === "+923331234567",
+  );
+  const first = all.find((row) => row.patient_id === patient.id);
+  check(
+    "visits, last and next are summarised",
+    first?.completed_visits === 1 &&
+      first.seen === true &&
+      first.last_visit_at !== null &&
+      first.next_visit_at !== null,
+    JSON.stringify(first),
+  );
+  const found = async (query) =>
+    ((await patients(doctor, { p_query: query })).data ?? []).map(
+      (row) => row.patient_id,
+    );
+  check(
+    "search matches a name",
+    JSON.stringify(await found("zara")) === JSON.stringify([thirdPatient.id]),
+  );
+  check(
+    "search matches a phone typed the local way",
+    JSON.stringify(await found("0333 1234")) ===
+      JSON.stringify([thirdPatient.id]),
+  );
+  check(
+    "search treats % as a letter",
+    (await found("%")).length === 0,
+  );
+  const pageTwo = (await patients(doctor, { p_page: 2, p_page_size: 2 }))
+    .data;
+  check(
+    "pages hold the rest",
+    pageTwo?.length === 1 && pageTwo[0].total_count === 3,
+  );
+  refused(
+    "a search is at most 80 characters",
+    await patients(doctor, { p_query: "x".repeat(81) }),
+    "query_too_long",
+  );
+  check(
+    "another doctor lists only their own patient",
+    (await patients(otherDoctor)).data?.length === 1,
+  );
+}
+
 async function testEveryRefusalIsTested() {
   section("Every refusal has a test (QA-02)");
 
@@ -14798,6 +15042,7 @@ try {
   await testDocumentVerification(await freshPatients());
   await testLabReportVerification(await freshPatients());
   await testLabProfile(await freshPatients());
+  await testDoctorLists(await freshPatients());
   await testPhoneNumbers();
   await testConsents();
   await testUpgrade();

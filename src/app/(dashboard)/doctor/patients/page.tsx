@@ -1,14 +1,15 @@
-import { SearchIcon } from "lucide-react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { DashboardPageHeader } from "@/components/shared/dashboard-page-header";
-import { Input } from "@/components/ui/input";
+import { PaginationLinks } from "@/components/shared/pagination-links";
+import { SearchForm } from "@/components/shared/search-form";
 import { doctorRoutes } from "@/config/routes";
-import { listDoctorAppointments } from "@/features/appointments/data/appointments";
 import { PatientsPanel } from "@/features/doctor-dashboard/components/patients-panel";
-import { summarizePatients } from "@/features/doctor-dashboard/lib/practice";
+import { getDoctorPatients } from "@/features/doctor-dashboard/data/doctor-lists";
+import { PATIENTS_PER_PAGE } from "@/features/doctor-dashboard/lib/practice";
 import { requireRole } from "@/lib/auth/session";
-import { phoneMatches } from "@/lib/phone";
+import { searchParam } from "@/lib/directory-search";
 
 export const metadata: Metadata = {
   title: "Patients",
@@ -17,20 +18,20 @@ export const metadata: Metadata = {
 export default async function DoctorPatientsPage({
   searchParams,
 }: PageProps<"/doctor/patients">) {
-  const user = await requireRole("doctor");
-  const { q } = await searchParams;
-  const query = (typeof q === "string" ? q : "").trim().toLowerCase();
+  const params = await searchParams;
+  const query = (searchParam(params.q) ?? "").trim().slice(0, 80);
+  const page = Math.max(1, Math.floor(Number(searchParam(params.page)) || 1));
+  await requireRole("doctor");
 
-  const patients = summarizePatients(await listDoctorAppointments(user.id));
-  const filtered = query
-    ? patients.filter(
-        (patient) =>
-          [patient.name, patient.email].some((value) =>
-            value.toLowerCase().includes(query),
-          ) ||
-          (patient.phone !== null && phoneMatches(patient.phone, query)),
-      )
-    : patients;
+  const { patients, total } = await getDoctorPatients(query, page);
+  // A page past the end, after patients were found on an earlier one.
+  if (patients.length === 0 && page > 1) {
+    redirect(
+      query
+        ? `${doctorRoutes.patients}?${new URLSearchParams({ q: query })}`
+        : doctorRoutes.patients,
+    );
+  }
 
   return (
     <>
@@ -38,26 +39,22 @@ export default async function DoctorPatientsPage({
         title="Patients"
         description="Everyone who has booked an appointment with you."
         actions={
-          <form
+          <SearchForm
             action={doctorRoutes.patients}
-            className="relative w-full sm:w-64"
-          >
-            <SearchIcon
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              type="search"
-              name="q"
-              defaultValue={query}
-              aria-label="Search patients"
-              placeholder="Search name, email or phone"
-              className="h-9 bg-card pl-9"
-            />
-          </form>
+            defaultValue={query}
+            label="Search patients"
+            placeholder="Search name, email or phone"
+            className="w-full sm:w-64"
+          />
         }
       />
-      <PatientsPanel patients={filtered} searching={Boolean(query)} />
+      <PatientsPanel patients={patients} searching={Boolean(query)} />
+      <PaginationLinks
+        basePath={doctorRoutes.patients}
+        params={{ q: query }}
+        page={page}
+        totalPages={Math.ceil(total / PATIENTS_PER_PAGE)}
+      />
     </>
   );
 }

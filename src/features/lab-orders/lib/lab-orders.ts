@@ -1,6 +1,11 @@
 import type { Appointment } from "@/features/appointments/lib/appointments";
 import type { BookedFor } from "@/features/family/lib/relations";
 import { daysBetweenDateKeys, toDateKey } from "@/lib/datetime";
+import {
+  parseCursor,
+  toCursor,
+  type KeysetCursor,
+} from "@/lib/keyset-cursor";
 import type { LabBookingStatus } from "@/features/lab-booking/lib/lab-bookings";
 import type { ReportCorrection } from "@/features/lab-reports/lib/report-correction";
 import {
@@ -132,22 +137,15 @@ export type InboxResult = BookedFor & {
 
 export const RESULTS_PER_PAGE = 25;
 
-// Where the next page starts: the last row's time and id, in the URL as
-// `<iso time>_<report id>`. Ids and times only, never patient data.
-export type InboxCursor = { at: string; id: string };
+export type InboxCursor = KeysetCursor;
 
 export const inboxCursor = (result: InboxResult, reviewed: boolean) =>
-  `${reviewed ? result.reviewedAt : result.publishedAt}_${result.reportId}`;
+  toCursor(
+    (reviewed ? result.reviewedAt : result.publishedAt) ?? "",
+    result.reportId,
+  );
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function parseInboxCursor(value: string | undefined) {
-  const [at, id] = value?.split("_") ?? [];
-  if (!at || !id || !UUID.test(id) || Number.isNaN(Date.parse(at))) {
-    return null;
-  }
-  return { at, id } satisfies InboxCursor;
-}
+export const parseInboxCursor = parseCursor;
 
 // How long a report has waited for review, in the doctor's calendar days.
 // Null on the day it came in, when the published time says enough.
