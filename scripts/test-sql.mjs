@@ -15033,6 +15033,264 @@ async function testEveryRefusalIsTested() {
   );
 }
 
+async function testPatientTodos({ patient, secondPatient }) {
+  section("The patient's to-do list (DASH-01)");
+
+  const inCaller = (result) => ({ ...result, fn: "patient_caller" });
+  const todos = (caller = patient, fields = {}) =>
+    rpc(caller, "get_patient_todos", fields);
+  const kinds = async (caller = patient, fields = {}) =>
+    ((await todos(caller, fields)).data ?? []).map((row) => row.kind).join();
+  const find = async (kind) =>
+    ((await todos()).data ?? []).find((row) => row.kind === kind);
+
+  const doctor = await createDoctor();
+  refused(
+    "a doctor can't read a patient's to-do list",
+    inCaller(await todos(doctor)),
+    "not_patient",
+  );
+  const paired = await createPatient();
+  await db.query(
+    `insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`,
+    [paired.id],
+  );
+  refused(
+    "a patient with an app paired needs the second factor",
+    inCaller(await todos(paired)),
+    "second_factor_required",
+  );
+  succeeded("with it they can", await todos({ ...paired, aal: "aal2" }));
+  denied("a guest can't read one", await todos(null));
+
+  check(
+    "a new account is asked to finish its profile, and nothing else",
+    (await kinds()) === "profile",
+    await kinds(),
+  );
+  await db.query(
+    `update public.patient_profiles
+     set emergency_contact_name = 'Sql Contact',
+       emergency_contact_phone = '+923001234567'
+     where id = $1`,
+    [patient.id],
+  );
+  check(
+    "an emergency contact alone isn't a full profile",
+    (await kinds()) === "profile",
+  );
+  await db.query(
+    `update public.care_recipients
+     set date_of_birth = '1990-01-01', gender = 'Female'
+     where account_id = $1 and relation = 'self'`,
+    [patient.id],
+  );
+  check("a full profile drops off the list", (await kinds()) === "");
+
+  // A visit with tests ordered and a follow-up in a week.
+  const visit = await startedVisit(doctor, patient);
+  const idOf = (result) => result.data?.[0]?.[result.fn];
+  const orderId = idOf(
+    await rpc(doctor, "save_lab_order", {
+      p_appointment_id: visit,
+      p_test_ids: ["cbc", "hba1c"],
+      p_priority: "urgent",
+    }),
+  );
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Karachi",
+  }).format(new Date());
+  const inDays = (days) =>
+    new Date(Date.parse(`${today}T00:00:00Z`) + days * DAY)
+      .toISOString()
+      .slice(0, 10);
+  succeeded(
+    "the doctor writes a follow-up date",
+    await rpc(doctor, "save_visit_summary", {
+      p_appointment_id: visit,
+      p_advice: "Come back in a week",
+      p_follow_up_on: inDays(7),
+    }),
+  );
+
+  const order = await find("book_tests");
+  check(
+    "the ordered tests are on the list, urgent, with the doctor",
+    order?.ref_id === orderId && order.urgent && order.label === TAG,
+    JSON.stringify(order),
+  );
+  const followUp = await find("follow_up");
+  check(
+    "the follow-up is on the list, linked to the doctor",
+    followUp?.ref_id === doctor.id &&
+      followUp.due_on?.toISOString?.().slice(0, 10) === inDays(7),
+    JSON.stringify(followUp),
+  );
+  check(
+    "an urgent order comes before a follow-up",
+    (await kinds()) === "book_tests,follow_up",
+    await kinds(),
+  );
+
+  // Booking part of the order keeps it on the list; booking the rest clears it.
+  const lab = await createLab({ status: "approved" });
+  const addTest = async (testTypeId) =>
+    idOf(
+      await rpc(lab, "save_lab_test", {
+        p_test_type_id: testTypeId,
+        p_price: 1000,
+        p_turnaround_hours: 24,
+        p_home_collection: true,
+        p_preparation: null,
+        p_listed: true,
+      }),
+    );
+  const cbc = await addTest("cbc");
+  const hba1c = await addTest("hba1c");
+  const book = (testIds, fields = {}) =>
+    rpc(patient, "book_lab_test", {
+      p_request_id: randomUUID(),
+      p_lab_id: lab.id,
+      p_lab_test_ids: testIds,
+      p_package_ids: [],
+      p_collection: "lab",
+      p_visit_date: today,
+      p_slot_starts_at: null,
+      p_address_id: null,
+      p_care_recipient_id: null,
+      p_lab_order_id: orderId,
+      ...fields,
+    });
+  const cbcBooking = idOf(await book([cbc]));
+  check(
+    "a test still to book keeps the order on the list",
+    (await find("book_tests"))?.ref_id === orderId,
+  );
+  const hba1cBooking = idOf(await book([hba1c]));
+  check(
+    "booking every test clears it",
+    !(await find("book_tests")) && Boolean(hba1cBooking),
+  );
+  await db.query(
+    `update public.lab_bookings set status = 'cancelled', cancelled_by = 'patient'
+     where id = $1`,
+    [hba1cBooking],
+  );
+  check(
+    "a cancelled booking puts its tests back",
+    (await find("book_tests"))?.ref_id === orderId,
+  );
+  await db.query(
+    `update public.lab_orders set status = 'cancelled', cancelled_at = now()
+     where id = $1`,
+    [orderId],
+  );
+  check("a cancelled order isn't on it", !(await find("book_tests")));
+
+  // A later visit with the same doctor answers the follow-up.
+  const later = await createAppointment(doctor, patient, { from: 3 * 24 * 60 });
+  check("a later visit booked clears the follow-up", !(await find("follow_up")));
+  await db.query(
+    `update public.appointments set status = 'cancelled' where id = $1`,
+    [later],
+  );
+  check(
+    "cancelling it brings the follow-up back",
+    Boolean(await find("follow_up")),
+  );
+  await db.query(
+    `update public.visit_summaries set follow_up_on = $2 where appointment_id = $1`,
+    [visit, inDays(30)],
+  );
+  check("a follow-up a month away isn't on it yet", !(await find("follow_up")));
+
+  // A report released this week.
+  const {
+    rows: [report],
+  } = await db.query(
+    `insert into public.lab_reports (
+       booking_id, lab_id, patient_id, care_recipient_id, storage_path, released_at
+     )
+     select id, lab_id, patient_id, care_recipient_id,
+       lab_id || '/' || id || '/' || gen_random_uuid() || '.pdf', now()
+     from public.lab_bookings where id = $1
+     returning id`,
+    [cbcBooking],
+  );
+  const ready = await find("report_ready");
+  check(
+    "a new report is on the list, with the lab",
+    ready?.ref_id === report.id && ready.label === "Sql Lab",
+    JSON.stringify(ready),
+  );
+  await db.query(
+    `update public.lab_reports set released_at = now() - interval '8 days'
+     where id = $1`,
+    [report.id],
+  );
+  check("a week later it drops off", !(await find("report_ready")));
+
+  // A lab booking held for online payment comes first.
+  const held = idOf(
+    await book([cbc], { p_lab_order_id: null, p_payment_method: "online" }),
+  );
+  await db.query(
+    `update public.lab_bookings set status = 'cancelled', cancelled_by = 'patient'
+     where id = $1`,
+    [cbcBooking],
+  );
+  await db.query(
+    `update public.visit_summaries set follow_up_on = $2 where appointment_id = $1`,
+    [visit, inDays(-3)],
+  );
+  const payment = await find("payment_due");
+  check(
+    "a held booking is on the list with its total, before an overdue follow-up",
+    payment?.ref_id === held &&
+      payment.amount === 1000 &&
+      (await kinds()) === "payment_due,follow_up",
+    `${JSON.stringify(payment)} ${await kinds()}`,
+  );
+  await db.query(
+    `update public.lab_bookings set payment_due_at = now() - interval '1 minute'
+     where id = $1`,
+    [held],
+  );
+  check("an expired hold isn't on it", !(await find("payment_due")));
+
+  // One person at a time, and only the caller's own.
+  const child = idOf(
+    await rpc(patient, "save_family_member", {
+      p_id: null,
+      p_first_name: "Little",
+      p_last_name: "One",
+      p_relation: "child",
+      p_date_of_birth: "2018-04-02",
+      p_gender: "Female",
+    }),
+  );
+  check(
+    "filtered to a child, the holder's items are left out",
+    (await kinds(patient, { p_care_recipient_id: child })) === "",
+  );
+  const self = (
+    await db.query(
+      `select id from public.care_recipients
+       where account_id = $1 and relation = 'self'`,
+      [patient.id],
+    )
+  ).rows[0].id;
+  check(
+    "filtered to the holder, theirs stay",
+    (await kinds(patient, { p_care_recipient_id: self })) === "follow_up",
+  );
+  check(
+    "another account sees none of them, even naming the person",
+    (await kinds(secondPatient)) === "profile" &&
+      (await kinds(secondPatient, { p_care_recipient_id: self })) === "",
+  );
+}
+
 const globalGuestFunctions = [];
 const globalGuestTables = [];
 
@@ -15097,6 +15355,7 @@ try {
   await testLabReportVerification(await freshPatients());
   await testLabProfile(await freshPatients());
   await testDoctorLists(await freshPatients());
+  await testPatientTodos(await freshPatients());
   await testPhoneNumbers();
   await testConsents();
   await testUpgrade();

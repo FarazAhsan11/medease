@@ -25,14 +25,21 @@ export const PATIENT_BOOKINGS_SHOWN = 50;
 export const LAB_BOOKINGS_SHOWN = 100;
 
 // The patient's bookings, newest first; with `steps`, when each step
-// happened, for the tracker.
+// happened, for the tracker; with a person, only theirs (PRO-03).
 export const getPatientLabBookings = cache(
-  async (userId: string, limit = PATIENT_BOOKINGS_SHOWN, steps = false) => {
+  async (
+    userId: string,
+    limit = PATIENT_BOOKINGS_SHOWN,
+    steps = false,
+    careRecipientId: string | null = null,
+  ) => {
     const supabase = await createClient();
-    const { data, error } = await supabase
+    let query = supabase
       .from("lab_bookings")
       .select(steps ? LAB_BOOKING_WITH_STEPS_COLUMNS : LAB_BOOKING_COLUMNS)
-      .eq("patient_id", userId)
+      .eq("patient_id", userId);
+    if (careRecipientId) query = query.eq("care_recipient_id", careRecipientId);
+    const { data, error } = await query
       .order("created_at", { ascending: false })
       .limit(limit)
       .returns<LabBookingRow[]>();

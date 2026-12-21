@@ -36,6 +36,33 @@ export async function listPatientAppointments(
   return data.map(toAppointment);
 }
 
+// The patient's next booked visits, soonest first, for the overview. A visit
+// that ended in the last half hour is included so one whose call is still
+// open shows (it closes 15 minutes after the end); filtering on the end keeps
+// past visits still waiting for an outcome from taking the rows. Callers drop
+// the closed ones with `groupAppointments`.
+export async function listUpcomingPatientAppointments(
+  patientId: string,
+  careRecipientId: string | null,
+  limit = 5,
+) {
+  const supabase = await createClient();
+  let query = supabase
+    .from("appointments")
+    .select(APPOINTMENT_COLUMNS)
+    .eq("patient_id", patientId)
+    .eq("status", "booked")
+    .gt("ends_at", new Date(Date.now() - 30 * 60 * 1000).toISOString());
+  if (careRecipientId) query = query.eq("care_recipient_id", careRecipientId);
+  const { data, error } = await query
+    .order("starts_at", { ascending: true })
+    .limit(limit)
+    .returns<AppointmentRow[]>();
+
+  if (error) throw new Error(`appointments: ${error.message}`);
+  return data.map(toAppointment);
+}
+
 export async function listDoctorAppointments(
   doctorId: string,
   { since }: { since?: Date } = {},

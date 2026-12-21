@@ -79,6 +79,7 @@ export const patientRoutes = {
     type?: string | null;
     person?: string | null;
   }) => withFilters("/patient/records", filters),
+  homeFor: (person: string | null) => withFilters("/patient", { person }),
   prescriptionsFor: (person: string | null) =>
     withFilters("/patient/prescriptions", { person }),
   // Opens the file on a short-lived signed link.
