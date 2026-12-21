@@ -84,6 +84,12 @@ export function getEmailEnv(): EmailEnv {
   return result.data;
 }
 
+// Where contact form messages are sent to our team (SUP-02). Unset, the
+// ticket is still saved and only the email to the team is skipped.
+export function getSupportEmail() {
+  return process.env.SUPPORT_EMAIL || null;
+}
+
 // Protects the scheduled job endpoints. Unset, they refuse every request.
 export function getCronSecret() {
   return process.env.CRON_SECRET || null;

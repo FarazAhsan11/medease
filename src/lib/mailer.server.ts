@@ -11,6 +11,7 @@ type Message = {
   subject: string;
   html: string;
   text: string;
+  replyTo?: string;
 };
 
 let transporter: ReturnType<typeof createTransport> | undefined;
@@ -35,11 +36,12 @@ function getTransporter() {
   return transporter;
 }
 
-export async function sendMail({ to, subject, html, text }: Message) {
+export async function sendMail({ to, subject, html, text, replyTo }: Message) {
   try {
     await getTransporter().sendMail({
       from: getEmailEnv().EMAIL_FROM,
       to,
+      replyTo,
       subject,
       html,
       text,
@@ -53,6 +55,8 @@ export async function sendMail({ to, subject, html, text }: Message) {
 type Mail = {
   to: string | null;
   content: EmailContent;
+  // Where a reply goes, when not the sender address.
+  replyTo?: string;
   // For an email the recipient can turn off: asked after the response, and the
   // mail is skipped when it answers false.
   wanted?: () => Promise<boolean>;
@@ -61,7 +65,7 @@ type Mail = {
 async function deliver(mail: Mail) {
   if (!mail.to) return;
   if (mail.wanted && !(await mail.wanted())) return;
-  await sendMail({ to: mail.to, ...mail.content });
+  await sendMail({ to: mail.to, replyTo: mail.replyTo, ...mail.content });
 }
 
 // Sends after the response, so a slow SMTP server never delays the action

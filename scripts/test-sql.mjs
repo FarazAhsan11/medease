@@ -11164,6 +11164,140 @@ async function testLabCollectors({ patient }) {
   check("it's unassigned", (await assignment(openId)) === undefined);
 }
 
+async function testSupportTickets({ patient }) {
+  section("Contact form tickets (SUP-02)");
+
+  const service = { role: "service_role" };
+  const guest = { role: "anon" };
+  const email = `${randomUUID()}@example.invalid`;
+  const send = (overrides = {}, caller = service) =>
+    rpc(caller, "create_support_ticket", {
+      p_name: "  Ali Raza ",
+      p_email: ` ${email.toUpperCase()} `,
+      p_subject: "A question",
+      p_message: "How do I change my phone number?",
+      ...overrides,
+    });
+  const tickets = async () =>
+    (
+      await db.query(
+        `select * from public.support_tickets where email = $1 order by created_at`,
+        [email],
+      )
+    ).rows;
+
+  const created = await send();
+  succeeded("the secret key creates a ticket", created);
+  const reference = created.rows?.[0]?.create_support_ticket;
+  check("it returns a reference", /^SUP-[0-9A-Z]{8}$/.test(reference ?? ""));
+  const [row] = await tickets();
+  check(
+    "name and address are trimmed, the address lowercased",
+    row?.name === "Ali Raza" && row.email === email,
+  );
+  check("a new ticket is open", row?.status === "open");
+  check(
+    "a second ticket gets another reference",
+    (await send()).rows?.[0]?.create_support_ticket !== reference,
+  );
+
+  denied("a guest can't create one", await send({}, guest));
+  denied("a patient can't create one", await send({}, patient));
+  denied(
+    "a patient can't read tickets",
+    await as(patient, `select * from public.support_tickets`),
+  );
+  denied(
+    "a guest can't read tickets",
+    await as(guest, `select * from public.support_tickets`),
+  );
+
+  refused(
+    "a blank name is refused",
+    await send({ p_name: "   " }),
+    "invalid_name",
+  );
+  refused(
+    "a name over 100 characters is refused",
+    await send({ p_name: "a".repeat(101) }),
+    "invalid_name",
+  );
+  refused(
+    "an address without @ is refused",
+    await send({ p_email: "nobody" }),
+    "invalid_email",
+  );
+  refused(
+    "an address with a space is refused",
+    await send({ p_email: "a b@example.com" }),
+    "invalid_email",
+  );
+  refused(
+    "a blank subject is refused",
+    await send({ p_subject: " " }),
+    "invalid_subject",
+  );
+  refused(
+    "a subject over 150 characters is refused",
+    await send({ p_subject: "s".repeat(151) }),
+    "invalid_subject",
+  );
+  refused(
+    "a message under 10 characters is refused",
+    await send({ p_message: "hi" }),
+    "invalid_message",
+  );
+  refused(
+    "a message over 4000 characters is refused",
+    await send({ p_message: "m".repeat(4001) }),
+    "invalid_message",
+  );
+  check("a refused message leaves no ticket", (await tickets()).length === 2);
+
+  for (let sent = 2; sent < 5; sent++)
+    succeeded(`ticket ${sent + 1} of 5 is accepted`, await send());
+  refused(
+    "a sixth ticket in a day from one address is refused",
+    await send(),
+    "too_many_tickets",
+  );
+  succeeded(
+    "another address is unaffected",
+    await send({ p_email: `other-${email}` }),
+  );
+  await db.query(
+    `update public.support_tickets set created_at = now() - interval '2 days' where email = $1`,
+    [email],
+  );
+  succeeded("the cap counts the last day only", await send());
+
+  // Retention -------------------------------------------------------------------
+  await db.query(
+    `update public.support_tickets set created_at = now() - interval '13 months' where email = $1 and reference = $2`,
+    [email, reference],
+  );
+  denied(
+    "a user can't run the purge",
+    await rpc(patient, "purge_support_tickets", {}, "private"),
+  );
+  const purged = await db.query(
+    `select private.purge_support_tickets() as count`,
+  );
+  check(
+    "the purge deletes tickets older than a year",
+    Number(purged.rows[0].count) >= 1,
+  );
+  check(
+    "the old ticket is gone and a recent one stays",
+    !(await tickets()).some((ticket) => ticket.reference === reference) &&
+      (await tickets()).length > 0,
+  );
+  const { rows: jobs } = await db.query(
+    `select schedule, command from cron.job where jobname = 'support-ticket-purge'`,
+  );
+  check("the purge runs daily", jobs[0]?.schedule === "30 3 * * *");
+}
+
 async function testPhoneNumbers() {
   section("Phone numbers in international format (FIX-17)");
 
@@ -15340,7 +15474,10 @@ async function testPatientTodos({ patient, secondPatient }) {
 
   // A later visit with the same doctor answers the follow-up.
   const later = await createAppointment(doctor, patient, { from: 3 * 24 * 60 });
-  check("a later visit booked clears the follow-up", !(await find("follow_up")));
+  check(
+    "a later visit booked clears the follow-up",
+    !(await find("follow_up")),
+  );
   await db.query(
     `update public.appointments set status = 'cancelled' where id = $1`,
     [later],
@@ -15445,8 +15582,7 @@ async function testPatientTodos({ patient, secondPatient }) {
 async function testAccountDeletion({ patient, secondPatient }) {
   section("Deleting an account (AUTH-05)");
 
-  const request = (caller = patient) =>
-    rpc(caller, "request_account_deletion");
+  const request = (caller = patient) => rpc(caller, "request_account_deletion");
   const cancel = (caller = patient) => rpc(caller, "cancel_account_deletion");
   const service = { role: "service_role" };
   const deletionRow = async (userId = patient.id) =>
@@ -15484,11 +15620,7 @@ async function testAccountDeletion({ patient, secondPatient }) {
 
   // Bookings still to come are cancelled first.
   const upcoming = await createAppointment(doctor, patient, { from: 600 });
-  refused(
-    "not with a visit still to come",
-    await request(),
-    "upcoming_visits",
-  );
+  refused("not with a visit still to come", await request(), "upcoming_visits");
   await db.query(
     `update public.appointments set status = 'cancelled' where id = $1`,
     [upcoming],
@@ -15599,9 +15731,15 @@ async function testAccountDeletion({ patient, secondPatient }) {
     await cancel(),
     "no_deletion_requested",
   );
-  succeeded("bookings work again", await createAppointment(doctor, patient, {
-    from: 900,
-  }).then(() => ({}), (error) => ({ error })));
+  succeeded(
+    "bookings work again",
+    await createAppointment(doctor, patient, {
+      from: 900,
+    }).then(
+      () => ({}),
+      (error) => ({ error }),
+    ),
+  );
   await db.query(
     `update public.appointments set status = 'cancelled'
      where patient_id = $1 and starts_at > now()`,
@@ -15689,10 +15827,7 @@ async function testAccountDeletion({ patient, secondPatient }) {
       claimed.document_paths.includes(`${patient.id}/unsaved.pdf`),
     JSON.stringify(claimed?.document_paths),
   );
-  check(
-    "not again within the hour",
-    !claimedFor(await claim()),
-  );
+  check("not again within the hour", !claimedFor(await claim()));
 
   const purged = await rpc(service, "purge_account", { p_user_id: patient.id });
   check(
@@ -15862,7 +15997,10 @@ async function testAccountDeletion({ patient, secondPatient }) {
       )
     ).rows[0].count,
   );
-  check("with nothing due it doesn't call the route", (await calls()) === before);
+  check(
+    "with nothing due it doesn't call the route",
+    (await calls()) === before,
+  );
   await db.query(
     `update public.account_deletions set attempts = 0, last_attempt_at = null
      where user_id = $1`,
@@ -15943,6 +16081,7 @@ try {
   await testPatientTodos(await freshPatients());
   await testAccountDeletion(await freshPatients());
   await testCallWaiting(await freshPatients());
+  await testSupportTickets(await freshPatients());
   await testPhoneNumbers();
   await testConsents();
   await testUpgrade();

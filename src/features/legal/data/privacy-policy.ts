@@ -8,7 +8,7 @@ export const privacyPolicy: LegalDocument = {
   slug: "privacy",
   title: "Privacy Policy",
   summary: `What personal data ${name} holds, why we hold it, who can see it and how long we keep it.`,
-  version: "1.6",
+  version: "1.7",
   updated: "21 December 2026",
   sections: [
     {
@@ -30,6 +30,7 @@ export const privacyPolicy: LegalDocument = {
           "Lab bookings: the lab, the tests or packages, the branch and day of a lab visit or the window for home collection, the collection address and contact, the name, relation, date of birth and gender of the person being tested, the price, whether it was paid in cash and when the lab recorded the payment, and each step of the booking (sample collected, processing, report ready, a new sample needed or a cancellation), with when it happened and any reason or note the lab gives, or that you give when you cancel, and each new day or window you move it to. When the lab releases the report, the PDF it uploads, with the name and qualification of the lab staff member who signed it off and when.",
           "Clinical records: prescriptions (printed with the patient's age and gender, and a child's weight, from the medical profile) and medical certificates (sick leave or fitness to resume, with the dates and any remark) your doctor issues, the visit summary your doctor writes for you (diagnosis, advice and any follow-up date), the lab tests your doctor orders (with how urgent they are and any note), whether your doctor has reviewed a report from those tests and any comment they leave on it, and the private notes your doctor keeps.",
           "Messages: what you and a doctor write to each other, and when each message was sent and read.",
+          "Contact messages: if you write to us through the contact form, your name, email address, subject and message, and the reference we give you. Please leave medical details out of it.",
           "AI assistant: if you use it, that you accepted its notice and how many messages you sent in the last day. What you write to the assistant and its replies are not stored.",
           "Documents you upload: the file (PDF, JPG or PNG), the name, type and date you give it, and its size. Only you can see them; doctors cannot.",
           "Medicine reminders: if you turn them on, your chosen times and time zone, and when each reminder went out.",
@@ -64,6 +65,7 @@ export const privacyPolicy: LegalDocument = {
           "The doctor who ordered your lab tests, when you book them from that order: which lab you chose, which of the ordered tests it does, the day, how far the booking has got and the report. The doctor doesn't see your address, phone number or what you paid. The report covers the whole booking, so book other tests separately if you'd rather the doctor didn't see them. The doctor can leave a comment on the report, which you see with it.",
           "Anyone holding a printed prescription, medical certificate or lab report, such as a pharmacy, an employer, a school or another doctor, by entering its code or scanning its QR code: whether it is valid, replaced or cancelled, the date, the doctor's name, specialty and PMDC number or the lab's name and who signed the report, the patient's initials, and the medicine names, the certificate's dates or the names of the tests. Not the full name, a diagnosis, a result, dosing, the remark or why it was cancelled or corrected. Only share the paper with people who need to check it.",
           "Messages, only by you and the doctor you are writing to. You can message a doctor for 7 days after a visit, and the doctor can give you longer.",
+          "Our support team, for contact form messages you send us.",
           "Our administrators, who review doctor and lab verification documents. Clinical records are not part of that work, and sensitive actions are logged.",
           "The service providers listed below, only to run the service.",
           "Authorities, when the law requires it.",
@@ -87,7 +89,7 @@ export const privacyPolicy: LegalDocument = {
             [
               "Vercel",
               "Hosting the website and server code",
-              "Request data and the pages shown to you",
+              "Request data and the pages shown to you, and a check that a contact form message is sent by a person",
               "Washington D.C., United States",
             ],
             [
@@ -151,6 +153,7 @@ export const privacyPolicy: LegalDocument = {
             ["Documents you upload", "Until you delete them", "Deleted"],
             ["Saved addresses", "Until you delete them", "Deleted"],
             ["Messages", "2 years after the last message", "Deleted"],
+            ["Contact form messages", "1 year after you send them", "Deleted"],
             [
               "Doctor and lab verification documents",
               "While the account is active, then 1 year",
