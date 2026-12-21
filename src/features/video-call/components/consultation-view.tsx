@@ -7,7 +7,10 @@ import { BackLink } from "@/components/shared/back-link";
 import { buttonVariants } from "@/components/ui/button";
 import { CallNotice } from "@/features/video-call/components/call-notice";
 import { CallRoom } from "@/features/video-call/components/call-room";
-import { getCallAppointment } from "@/features/video-call/data/call-appointment";
+import {
+  getCallAppointment,
+  getRunningLate,
+} from "@/features/video-call/data/call-appointment";
 import type { CallRole } from "@/features/video-call/lib/call-connection";
 import { getIceServers } from "@/features/video-call/lib/ice-servers";
 import { bookedByLabel } from "@/features/family/lib/relations";
@@ -28,7 +31,10 @@ export async function ConsultationView({
   backHref,
   actions,
 }: ConsultationViewProps) {
-  const appointment = await getCallAppointment(appointmentId);
+  const [appointment, runningLate] = await Promise.all([
+    getCallAppointment(appointmentId),
+    role === "patient" ? getRunningLate(appointmentId) : null,
+  ]);
   const ownId =
     role === "patient" ? appointment?.patientId : appointment?.doctorId;
   if (!appointment || ownId !== userId) notFound();
@@ -54,12 +60,14 @@ export async function ConsultationView({
         <CallRoom
           appointmentId={appointment.id}
           role={role}
+          userId={userId}
           other={other}
           startsAt={appointment.startsAt}
           endsAt={appointment.endsAt}
           timezone={appointment.timezone}
           iceServers={getIceServers()}
           backHref={backHref}
+          runningLate={runningLate}
         />
       ) : (
         <CallNotice

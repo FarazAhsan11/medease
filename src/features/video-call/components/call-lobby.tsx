@@ -15,6 +15,8 @@ type CallLobbyProps = {
   // e.g. "Opens in 4:12"
   joinHint: string | null;
   onJoin: () => void;
+  // The doctor's "running late" message, for the patient (CALL-06).
+  note?: ReactNode;
 };
 
 // Check your camera and mic before going in.
@@ -27,6 +29,7 @@ export function CallLobby({
   canJoin,
   joinHint,
   onJoin,
+  note,
 }: CallLobbyProps) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr] lg:items-center">
@@ -48,6 +51,7 @@ export function CallLobby({
         <h1 className="mt-1 text-xl font-semibold">{other.name}</h1>
         <p className="text-sm text-muted-foreground">{other.subtitle}</p>
         <p className="mt-4 rounded-xl bg-muted px-3 py-2 text-sm">{schedule}</p>
+        {note && <div className="mt-3">{note}</div>}
         <Button
           type="button"
           onClick={onJoin}

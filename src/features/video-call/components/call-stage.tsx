@@ -18,6 +18,8 @@ type CallStageProps = {
   statusPill: ReactNode;
   localPreview: ReactNode;
   controls: ReactNode;
+  // Shown under the message while waiting for the other side.
+  waitingNote?: ReactNode;
 };
 
 const messages: Partial<Record<ConnectionStatus, string>> = {
@@ -35,6 +37,7 @@ export function CallStage({
   statusPill,
   localPreview,
   controls,
+  waitingNote,
 }: CallStageProps) {
   const showVideo = status === "connected" && remoteStream && remoteMedia.camOn;
   const message =
@@ -85,6 +88,9 @@ export function CallStage({
             </>
           ) : (
             message && <p className="mt-4 text-sm text-white/80">{message}</p>
+          )}
+          {status === "waiting" && waitingNote && (
+            <div className="mt-4">{waitingNote}</div>
           )}
         </div>
       )}

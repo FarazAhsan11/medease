@@ -131,6 +131,13 @@ export const rateLimits = {
     limit: 60,
     windowSeconds: ONE_HOUR,
   },
+  // A patient telling the doctor they're waiting, or a doctor sending
+  // "running late" (CALL-06): a few per visit across a full clinic day.
+  callNoticeUser: {
+    name: "call-notice-user",
+    limit: 120,
+    windowSeconds: ONE_HOUR,
+  },
   // Accepting the AI assistant notice: once per version, so a few is plenty.
   aiNoticeUser: { name: "ai-notice-user", limit: 10, windowSeconds: ONE_HOUR },
   // AI-03. Each message to the AI assistant costs a model call: a few

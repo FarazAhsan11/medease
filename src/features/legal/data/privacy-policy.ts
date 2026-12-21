@@ -9,7 +9,7 @@ export const privacyPolicy: LegalDocument = {
   title: "Privacy Policy",
   summary: `What personal data ${name} holds, why we hold it, who can see it and how long we keep it.`,
   version: "1.5",
-  updated: "14 December 2026",
+  updated: "21 December 2026",
   sections: [
     {
       title: "Who we are",
@@ -34,7 +34,7 @@ export const privacyPolicy: LegalDocument = {
           "Documents you upload: the file (PDF, JPG or PNG), the name, type and date you give it, and its size. Only you can see them; doctors cannot.",
           "Medicine reminders: if you turn them on, your chosen times and time zone, and when each reminder went out.",
           "Email settings: which optional emails you have turned off.",
-          "Call details: when each person joined and left a call. We do not record audio or video.",
+          "Call details: when each person joined and left a call, when a patient started waiting for the doctor, and a doctor's \"running late\" message. We do not record audio or video.",
           "Doctor and lab details: licence or registration numbers, specialty, clinic or lab address, a lab's branches with their opening hours and its accreditation numbers (shown on its public page once checked), verification documents, a doctor's signature (printed on the prescriptions they issue once we have checked it) and the outcome of our review. For lab staff who sign off reports, the name and qualification their lab enters, which are printed on each report they sign.",
           "Security details: sign-in events, two-factor settings and hashed IP addresses.",
         ],

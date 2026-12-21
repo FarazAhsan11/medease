@@ -25,10 +25,18 @@ export type LabBookingChange = {
   payment_status: string;
 };
 
+// The doctor sent "running late" for a visit (CALL-06).
+export type RunningLateChange = {
+  appointment_id: string;
+  minutes: number;
+  sent_at: string;
+};
+
 export type UserChannelListener = {
   onMessage?: (message: MessageRow) => void;
   onRead?: (receipt: ReadReceipt) => void;
   onLabBooking?: (change: LabBookingChange) => void;
+  onRunningLate?: (change: RunningLateChange) => void;
   // Called once the channel is live for this listener: "first" when it joins
   // (straight away if the channel was already up), "reconnect" after the
   // connection dropped and came back, when events may have been missed.
@@ -72,6 +80,11 @@ function open(userId: string, entry: Entry) {
       .on("broadcast", { event: "lab_booking" }, ({ payload }) => {
         for (const listener of entry.listeners) {
           listener.onLabBooking?.(payload as LabBookingChange);
+        }
+      })
+      .on("broadcast", { event: "running_late" }, ({ payload }) => {
+        for (const listener of entry.listeners) {
+          listener.onRunningLate?.(payload as RunningLateChange);
         }
       })
       .subscribe((status) => {

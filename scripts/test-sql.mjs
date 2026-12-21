@@ -15033,6 +15033,157 @@ async function testEveryRefusalIsTested() {
   );
 }
 
+async function testCallWaiting({ patient, secondPatient }) {
+  section("Waiting in a call and running late (CALL-06, DASH-02)");
+
+  const doctor = await createDoctor();
+  const otherDoctor = await createDoctor();
+  const live = await createAppointment(doctor, patient, { from: -2, to: 28 });
+  const later = await createAppointment(doctor, patient, {
+    from: 120,
+    to: 150,
+  });
+  const notices = async (userId, kind) =>
+    (
+      await db.query(
+        `select href from public.notifications where user_id = $1 and kind = $2`,
+        [userId, kind],
+      )
+    ).rows;
+
+  const waiting = (caller, id = live) =>
+    rpc(caller, "notify_patient_waiting", { p_appointment_id: id });
+  refused(
+    "a doctor can't say a patient is waiting",
+    { ...(await waiting(doctor)), fn: "patient_caller" },
+    "not_patient",
+  );
+  denied("a guest can't either", await waiting(null));
+  refused(
+    "another patient's appointment isn't found",
+    await waiting(secondPatient),
+    "not_found",
+  );
+  refused(
+    "a call that isn't open yet can't have anyone waiting",
+    await waiting(patient, later),
+    "call_not_open",
+  );
+  const first = await waiting(patient);
+  succeeded("the patient in the call tells the doctor", first);
+  check(
+    "the doctor gets one notice, linking to the overview",
+    JSON.stringify(await notices(doctor.id, "patient_waiting")) ===
+      JSON.stringify([{ href: "/doctor" }]),
+  );
+  const again = await waiting(patient);
+  check(
+    "rejoining keeps the first time and sends nothing more",
+    new Date(again.data?.[0]?.notify_patient_waiting).getTime() ===
+      new Date(first.data?.[0]?.notify_patient_waiting).getTime() &&
+      (await notices(doctor.id, "patient_waiting")).length === 1,
+  );
+
+  const late = (caller, minutes = 10, id = live) =>
+    rpc(caller, "send_running_late", {
+      p_appointment_id: id,
+      p_minutes: minutes,
+    });
+  refused(
+    "a patient can't send running late",
+    { ...(await late(patient)), fn: "doctor_caller" },
+    "not_doctor",
+  );
+  denied("nor a guest", await late(null));
+  refused("only the set choices", await late(doctor, 7), "invalid_minutes");
+  refused(
+    "another doctor's appointment isn't found",
+    await late(otherDoctor),
+    "not_found",
+  );
+  const cancelled = await createAppointment(doctor, secondPatient, {
+    from: 0,
+    to: 30,
+    status: "cancelled",
+  });
+  refused(
+    "a cancelled visit can't run late",
+    await late(doctor, 10, cancelled),
+    "not_booked",
+  );
+  refused(
+    "two hours ahead is too early",
+    await late(doctor, 10, later),
+    "not_now",
+  );
+
+  await db.query(`delete from realtime.messages`);
+  succeeded("the doctor sends running late", await late(doctor, 10));
+  let row = await appointmentRow(live);
+  check(
+    "the visit keeps the message",
+    row.running_late_minutes === 10 && row.running_late_at !== null,
+  );
+  check(
+    "the patient gets a notice",
+    (await notices(patient.id, "doctor_running_late")).length === 1,
+  );
+  const sent = async () =>
+    (
+      await db.query(
+        `select event, payload, private from realtime.messages where topic = $1`,
+        [`user:${patient.id}`],
+      )
+    ).rows;
+  const firstSent = await sent();
+  check(
+    "and an open call page hears it on the patient's own channel",
+    firstSent.length === 1 &&
+      firstSent[0].event === "running_late" &&
+      firstSent[0].private === true &&
+      firstSent[0].payload.appointment_id === live &&
+      firstSent[0].payload.minutes === 10,
+    JSON.stringify(firstSent),
+  );
+  succeeded("sending again replaces it", await late(doctor, 20));
+  row = await appointmentRow(live);
+  check(
+    "with the new minutes, no second notice, but a second live update",
+    row.running_late_minutes === 20 &&
+      (await notices(patient.id, "doctor_running_late")).length === 1 &&
+      (await sent()).length === 2,
+  );
+  await db.query(
+    `update public.appointments
+     set running_late_at = now() - interval '6 minutes' where id = $1`,
+    [live],
+  );
+  await late(doctor, 15);
+  check(
+    "after 5 minutes a new message notifies again",
+    (await notices(patient.id, "doctor_running_late")).length === 2,
+  );
+
+  denied(
+    "nobody writes the columns directly",
+    await as(
+      doctor,
+      `update public.appointments set running_late_minutes = 5 where id = $1`,
+      [live],
+    ),
+  );
+  let constraintHeld = false;
+  try {
+    await db.query(
+      `update public.appointments set running_late_minutes = 7 where id = $1`,
+      [live],
+    );
+  } catch {
+    constraintHeld = true;
+  }
+  check("the table refuses other minutes", constraintHeld);
+}
+
 async function testPatientTodos({ patient, secondPatient }) {
   section("The patient's to-do list (DASH-01)");
 
@@ -15356,6 +15507,7 @@ try {
   await testLabProfile(await freshPatients());
   await testDoctorLists(await freshPatients());
   await testPatientTodos(await freshPatients());
+  await testCallWaiting(await freshPatients());
   await testPhoneNumbers();
   await testConsents();
   await testUpgrade();

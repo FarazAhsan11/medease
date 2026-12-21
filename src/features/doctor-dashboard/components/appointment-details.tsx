@@ -27,6 +27,7 @@ import type { PrescriptionSummary } from "@/features/prescriptions/lib/prescript
 import type { VisitSummary } from "@/features/visit-summaries/lib/visit-summaries";
 import { DoctorVisitSummary } from "@/features/visit-summaries/components/doctor-visit-summary";
 import { JoinCallButton } from "@/features/video-call/components/join-call-button";
+import { RunningLateButtons } from "@/features/video-call/components/running-late-buttons";
 import { formatDate, formatDateTime, formatTime } from "@/lib/datetime";
 import { telHref } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
@@ -137,6 +138,14 @@ export function AppointmentDetails({
           endsAt={appointment.endsAt}
           href={doctorRoutes.consultation(appointment.id)}
           className="h-9 w-full"
+        />
+      )}
+
+      {appointment.status === "booked" && (
+        <RunningLateButtons
+          appointmentId={appointment.id}
+          startsAt={appointment.startsAt}
+          endsAt={appointment.endsAt}
         />
       )}
 

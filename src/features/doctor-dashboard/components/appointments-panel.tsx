@@ -1,17 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { PanelCard } from "@/components/shared/panel-card";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import type { AppointmentNote } from "@/features/appointments/lib/appointment-notes";
 import type { Appointment } from "@/features/appointments/lib/appointments";
+import { doctorRoutes } from "@/config/routes";
 import { AppointmentDetails } from "@/features/doctor-dashboard/components/appointment-details";
 import type { MedicalProfile } from "@/features/medical-profile/lib/medical-profile";
 import type { LabOrder } from "@/features/lab-orders/lib/lab-orders";
 import type { PrescriptionSummary } from "@/features/prescriptions/lib/prescriptions";
 import type { VisitSummary } from "@/features/visit-summaries/lib/visit-summaries";
+import { JoinCallButton } from "@/features/video-call/components/join-call-button";
+import { useCallPresence } from "@/features/video-call/hooks/use-call-presence";
 import { formatDateTime, formatTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +44,20 @@ export function AppointmentsPanel({
 }: AppointmentsPanelProps) {
   const [selectedId, setSelectedId] = useState(appointments[0]?.id);
   const selected = appointments.find((item) => item.id === selectedId);
+  const { presence, openIds } = useCallPresence(appointments);
+
+  // Say so once when someone starts waiting; the badge stays on their row.
+  const announced = useRef(new Set<string>());
+  useEffect(() => {
+    for (const [id, state] of Object.entries(presence)) {
+      if (state !== "waiting" || announced.current.has(id)) continue;
+      announced.current.add(id);
+      const appointment = appointments.find((item) => item.id === id);
+      if (appointment) {
+        toast.info(`${appointment.careRecipientName} is waiting in the call.`);
+      }
+    }
+  }, [presence, appointments]);
   // Cancelled visits stay listed but aren't counted, matching the stat above.
   const booked = appointments.filter(
     (item) => item.status !== "cancelled",
@@ -60,23 +78,43 @@ export function AppointmentsPanel({
           <ul className="divide-y">
             {appointments.map((appointment) => {
               const active = appointment.id === selectedId;
+              const inCall = presence[appointment.id];
 
               return (
-                <li key={appointment.id}>
+                <li
+                  key={appointment.id}
+                  className={cn(
+                    "flex items-center",
+                    active && "bg-secondary/60",
+                  )}
+                >
                   <button
                     type="button"
                     onClick={() => setSelectedId(appointment.id)}
                     aria-pressed={active}
                     className={cn(
-                      "flex w-full items-center gap-3 px-5 py-4 text-left transition-colors",
-                      active ? "bg-secondary/60" : "hover:bg-muted/60",
+                      "flex min-w-0 flex-1 items-center gap-3 px-5 py-4 text-left transition-colors",
+                      !active && "hover:bg-muted/60",
                       appointment.status === "cancelled" && "opacity-60",
                     )}
                   >
                     <UserAvatar name={appointment.careRecipientName} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
                         {appointment.careRecipientName}
+                        {inCall && (
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "border-transparent",
+                              inCall === "waiting"
+                                ? "bg-warning-soft text-foreground"
+                                : "bg-success-soft text-foreground",
+                            )}
+                          >
+                            {inCall === "waiting" ? "Waiting" : "In call"}
+                          </Badge>
+                        )}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {appointment.status === "cancelled"
@@ -88,6 +126,15 @@ export function AppointmentsPanel({
                       {formatTime(appointment.startsAt, appointment.timezone)}
                     </Badge>
                   </button>
+                  {openIds.has(appointment.id) && (
+                    <JoinCallButton
+                      startsAt={appointment.startsAt}
+                      endsAt={appointment.endsAt}
+                      href={doctorRoutes.consultation(appointment.id)}
+                      variant={inCall === "waiting" ? "default" : "secondary"}
+                      className="mr-4 shrink-0"
+                    />
+                  )}
                 </li>
               );
             })}

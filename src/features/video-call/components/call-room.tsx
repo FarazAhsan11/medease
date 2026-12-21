@@ -19,25 +19,31 @@ import { CallNotice } from "@/features/video-call/components/call-notice";
 import { CallStage } from "@/features/video-call/components/call-stage";
 import { CallStatus } from "@/features/video-call/components/call-status";
 import { LocalPreview } from "@/features/video-call/components/local-preview";
+import { WaitingNote } from "@/features/video-call/components/waiting-note";
 import { useCall } from "@/features/video-call/hooks/use-call";
+import { useWaitingNotices } from "@/features/video-call/hooks/use-waiting-notices";
 import type {
   CallRole,
   ConnectionStatus,
 } from "@/features/video-call/lib/call-connection";
 import { formatCountdown } from "@/features/video-call/lib/call-time";
 import type { IceServer } from "@/features/video-call/lib/ice-servers";
+import type { RunningLate } from "@/features/video-call/lib/running-late";
 import { useNow } from "@/hooks/use-now";
 import { formatDate, formatTime } from "@/lib/datetime";
 
 type CallRoomProps = {
   appointmentId: string;
   role: CallRole;
+  userId: string;
   other: { name: string; subtitle: string };
   startsAt: string;
   endsAt: string;
   timezone: string;
   iceServers: IceServer[];
   backHref: string;
+  // The doctor's latest "running late" message, for the patient (CALL-06).
+  runningLate: RunningLate | null;
 };
 
 const statusLabels: Record<ConnectionStatus, string> = {
@@ -54,12 +60,14 @@ const WARNING_MS = 5 * 60_000;
 export function CallRoom({
   appointmentId,
   role,
+  userId,
   other,
   startsAt,
   endsAt,
   timezone,
   iceServers,
   backHref,
+  runningLate: initialRunningLate,
 }: CallRoomProps) {
   const now = useNow();
   const { opensAt, closesAt } = getCallWindow(startsAt, endsAt);
@@ -70,6 +78,23 @@ export function CallRoom({
     iceServers,
   });
   const { phase, end } = call;
+  const notices = useWaitingNotices({
+    enabled: role === "patient",
+    appointmentId,
+    userId,
+    waiting: phase === "in-call" && call.status === "waiting",
+    initialRunningLate,
+  });
+  const waitingNote = (tone: "dark" | "light") =>
+    role === "patient" && (notices.notified || notices.runningLate) ? (
+      <WaitingNote
+        doctorName={other.name}
+        notified={notices.notified}
+        runningLate={notices.runningLate}
+        timezone={timezone}
+        tone={tone}
+      />
+    ) : null;
 
   // Hang up when the window closes (also turns off a waiting lobby camera)
   // and warn five minutes before.
@@ -191,6 +216,7 @@ export function CallRoom({
             : null
         }
         onJoin={() => void call.join()}
+        note={waitingNote("light")}
       />
     );
   }
@@ -215,6 +241,7 @@ export function CallRoom({
         <LocalPreview stream={call.localStream} camOn={call.media.camOn} />
       }
       controls={controls}
+      waitingNote={waitingNote("dark")}
     />
   );
 }

@@ -39,6 +39,8 @@ const titles = {
   medical_certificate_cancelled: "A medical certificate was cancelled",
   lab_accreditation_approved: "Your accreditation was approved",
   lab_accreditation_rejected: "Your accreditation needs a correction",
+  patient_waiting: "A patient is waiting in a video call",
+  doctor_running_late: "Your doctor is running late",
 } as const;
 
 export type NotificationKind = keyof typeof titles;
