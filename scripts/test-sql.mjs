@@ -11298,6 +11298,387 @@ async function testSupportTickets({ patient }) {
   check("the purge runs daily", jobs[0]?.schedule === "30 3 * * *");
 }
 
+async function testSupportInbox({ patient }) {
+  section("Support inbox (ADM-11)");
+
+  const service = { role: "service_role" };
+  const guest = null;
+  const admin = await createUser("admin");
+  const colleague = await createUser("admin");
+  const doctor = await createUser("doctor");
+  const noSecondFactor = { ...admin, aal: "aal1" };
+  const email = `${randomUUID()}@example.invalid`;
+  const open = async (subject = "A question") => {
+    const result = await rpc(service, "create_support_ticket", {
+      p_name: "Ali Raza",
+      p_email: email,
+      p_subject: subject,
+      p_message: "How do I change my phone number?",
+    });
+    const reference = result.rows[0].create_support_ticket;
+    const { rows } = await db.query(
+      `select id from public.support_tickets where reference = $1`,
+      [reference],
+    );
+    return { id: rows[0].id, reference };
+  };
+  const state = async (id) =>
+    (
+      await db.query(
+        `select status, assigned_to, closed_at from public.support_tickets where id = $1`,
+        [id],
+      )
+    ).rows[0];
+  const audited = async (action, id) =>
+    (
+      await db.query(
+        `select actor_id, details from public.audit_log where action = $1 and target_id = $2`,
+        [action, id],
+      )
+    ).rows;
+  const assign = (caller, id, assign = true) =>
+    rpc(caller, "admin_assign_support_ticket", {
+      p_id: id,
+      p_assign: assign,
+    });
+  const reply = (caller, id, body = "Open Settings, then Profile.") =>
+    rpc(caller, "admin_reply_support_ticket", { p_id: id, p_body: body });
+  const close = (caller, id, shut = true) =>
+    rpc(caller, "admin_close_support_ticket", { p_id: id, p_close: shut });
+
+  const first = await open();
+  const second = await open();
+  const third = await open();
+  const missing = randomUUID();
+
+  // Who can ---------------------------------------------------------------------
+  const everyCall = (caller) => [
+    rpc(caller, "admin_support_counts"),
+    rpc(caller, "admin_support_tickets"),
+    rpc(caller, "admin_get_support_ticket", { p_id: first.id }),
+    rpc(caller, "admin_support_ticket_replies", { p_id: first.id }),
+    assign(caller, first.id),
+    reply(caller, first.id),
+    rpc(caller, "admin_mark_support_reply_emailed", { p_reply_id: missing }),
+    close(caller, first.id),
+  ];
+  for (const [who, caller] of [
+    ["a patient", patient],
+    ["a doctor", doctor],
+    ["an admin without the second factor", noSecondFactor],
+  ]) {
+    const results = await Promise.all(everyCall(caller));
+    for (const result of results)
+      refused(`${who} can't use ${result.fn}`, result, "not_admin");
+  }
+  for (const result of await Promise.all(everyCall(guest)))
+    denied(`a guest can't use ${result.fn}`, result);
+  denied(
+    "an admin can't read the tickets table directly",
+    await as(admin, `select * from public.support_tickets`),
+  );
+  denied(
+    "an admin can't read the replies table directly",
+    await as(admin, `select * from public.support_ticket_replies`),
+  );
+
+  // Reading -----------------------------------------------------------------------
+  const counts = await rpc(admin, "admin_support_counts");
+  succeeded("an admin reads the counts", counts);
+  check(
+    "the counts split open, mine, unassigned and closed",
+    Number(counts.rows[0].open_count) >= 3 &&
+      Number(counts.rows[0].mine_count) === 0 &&
+      Number(counts.rows[0].unassigned_count) >= 3 &&
+      Number(counts.rows[0].closed_count) === 0,
+  );
+
+  const list = (view, extra = {}) =>
+    rpc(admin, "admin_support_tickets", { p_view: view, ...extra });
+  refused(
+    "an unknown view is refused",
+    await list("everything"),
+    "invalid_view",
+  );
+  const unassigned = await list("unassigned", { p_limit: 100 });
+  const mineAmongUnassigned = unassigned.rows.filter(
+    (row) => row.assigned_to !== null,
+  );
+  check(
+    "unassigned lists open tickets nobody holds",
+    unassigned.rows.some((row) => row.id === first.id) &&
+      mineAmongUnassigned.length === 0,
+  );
+  const order = unassigned.rows.map((row) => row.id);
+  check(
+    "the longest wait comes first",
+    order.indexOf(first.id) < order.indexOf(second.id) &&
+      order.indexOf(second.id) < order.indexOf(third.id),
+  );
+  const page = await list("open", { p_limit: 2, p_offset: 0 });
+  check(
+    "a page holds what was asked for and says how many there are",
+    page.rows.length === 2 && Number(page.rows[0].total) >= 3,
+  );
+  check(
+    "a page size is capped",
+    (await list("open", { p_limit: 100000 })).rows.length <= 100,
+  );
+
+  const one = await rpc(admin, "admin_get_support_ticket", { p_id: first.id });
+  check(
+    "an admin reads a ticket with its message and the sender's address",
+    one.rows[0]?.message === "How do I change my phone number?" &&
+      one.rows[0].email === email &&
+      one.rows[0].reference === first.reference,
+  );
+  check(
+    "an unknown ticket reads as nothing",
+    (await rpc(admin, "admin_get_support_ticket", { p_id: missing })).rows
+      .length === 0,
+  );
+
+  // Taking a ticket ---------------------------------------------------------------
+  refused(
+    "an unknown ticket can't be taken",
+    await assign(admin, missing),
+    "ticket_not_found",
+  );
+  succeeded("an admin takes a ticket", await assign(admin, first.id));
+  check("it's theirs", (await state(first.id)).assigned_to === admin.id);
+  check(
+    "taking it is audited, with ids only",
+    (await audited("support.ticket_assigned", first.id)).length === 1,
+  );
+  succeeded("taking it again changes nothing", await assign(admin, first.id));
+  check(
+    "and is not audited twice",
+    (await audited("support.ticket_assigned", first.id)).length === 1,
+  );
+  refused(
+    "another admin can't take what's held",
+    await assign(colleague, first.id),
+    "assigned_to_other",
+  );
+  const mine = await rpc(admin, "admin_support_tickets", { p_view: "mine" });
+  check(
+    "the ticket shows under mine, with who holds it",
+    mine.rows.some(
+      (row) => row.id === first.id && row.assignee_email === admin.email,
+    ),
+  );
+  const colleagueMine = await rpc(colleague, "admin_support_tickets", {
+    p_view: "mine",
+  });
+  check(
+    "and not under a colleague's",
+    !colleagueMine.rows.some((row) => row.id === first.id),
+  );
+  refused(
+    "another admin can't close what's held",
+    await close(colleague, first.id),
+    "assigned_to_other",
+  );
+  refused(
+    "another admin can't answer what's held",
+    await reply(colleague, first.id),
+    "assigned_to_other",
+  );
+  succeeded(
+    "any admin can release it",
+    await assign(colleague, first.id, false),
+  );
+  check("it's free again", (await state(first.id)).assigned_to === null);
+  check(
+    "releasing it is audited",
+    (await audited("support.ticket_released", first.id)).length === 1,
+  );
+  succeeded(
+    "releasing a free ticket changes nothing",
+    await assign(colleague, first.id, false),
+  );
+  check(
+    "and is not audited twice",
+    (await audited("support.ticket_released", first.id)).length === 1,
+  );
+  refused(
+    "an unknown ticket can't be released",
+    await assign(admin, missing, false),
+    "ticket_not_found",
+  );
+
+  // Answering -----------------------------------------------------------------------
+  refused(
+    "a blank reply is refused",
+    await reply(admin, second.id, "   "),
+    "invalid_reply",
+  );
+  refused(
+    "a reply over 4000 characters is refused",
+    await reply(admin, second.id, "r".repeat(4001)),
+    "invalid_reply",
+  );
+  refused(
+    "an unknown ticket can't be answered",
+    await reply(admin, missing),
+    "ticket_not_found",
+  );
+  check(
+    "a refused reply leaves nothing behind",
+    (await state(second.id)).assigned_to === null,
+  );
+
+  const sent = await reply(admin, second.id, "  Open Settings, then Profile. ");
+  succeeded("an admin answers", sent);
+  check(
+    "the reply hands back where to send it",
+    sent.rows[0].email === email && sent.rows[0].reference === second.reference,
+  );
+  check(
+    "answering takes an unassigned ticket",
+    (await state(second.id)).assigned_to === admin.id,
+  );
+  const replies = await rpc(admin, "admin_support_ticket_replies", {
+    p_id: second.id,
+  });
+  check(
+    "the reply is kept trimmed, by its author, not yet emailed",
+    replies.rows.length === 1 &&
+      replies.rows[0].body === "Open Settings, then Profile." &&
+      replies.rows[0].author_id === admin.id &&
+      replies.rows[0].author_email === admin.email &&
+      replies.rows[0].emailed_at === null,
+  );
+  const [replyAudit] = await audited("support.ticket_replied", second.id);
+  check(
+    "it's audited without what was written",
+    replyAudit?.actor_id === admin.id &&
+      Object.keys(replyAudit.details).length === 0,
+  );
+  succeeded(
+    "the admin records that the email went out",
+    await rpc(admin, "admin_mark_support_reply_emailed", {
+      p_reply_id: sent.rows[0].reply_id,
+    }),
+  );
+  const delivered = (
+    await rpc(admin, "admin_support_ticket_replies", { p_id: second.id })
+  ).rows[0].emailed_at;
+  check("the time is kept", delivered !== null);
+  succeeded(
+    "recording it twice changes nothing",
+    await rpc(admin, "admin_mark_support_reply_emailed", {
+      p_reply_id: sent.rows[0].reply_id,
+    }),
+  );
+  check(
+    "and keeps the first time",
+    (
+      await rpc(admin, "admin_support_ticket_replies", { p_id: second.id })
+    ).rows[0].emailed_at?.getTime() === delivered?.getTime(),
+  );
+  refused(
+    "an unknown reply can't be marked",
+    await rpc(admin, "admin_mark_support_reply_emailed", {
+      p_reply_id: missing,
+    }),
+    "reply_not_found",
+  );
+  const listed = await rpc(admin, "admin_support_tickets", {
+    p_view: "open",
+    p_limit: 100,
+  });
+  check(
+    "the list counts replies",
+    Number(listed.rows.find((row) => row.id === second.id)?.reply_count) === 1,
+  );
+
+  // Closing ---------------------------------------------------------------------------
+  refused(
+    "an unknown ticket can't be closed",
+    await close(admin, missing),
+    "ticket_not_found",
+  );
+  succeeded("an admin closes a ticket", await close(admin, second.id));
+  const closed = await state(second.id);
+  check(
+    "it's closed with the time",
+    closed.status === "closed" && closed.closed_at !== null,
+  );
+  check(
+    "closing is audited",
+    (await audited("support.ticket_closed", second.id)).length === 1,
+  );
+  succeeded("closing again changes nothing", await close(admin, second.id));
+  check(
+    "and is not audited twice",
+    (await audited("support.ticket_closed", second.id)).length === 1,
+  );
+  refused(
+    "a closed ticket can't be answered",
+    await reply(admin, second.id),
+    "ticket_closed",
+  );
+  refused(
+    "a closed ticket can't be taken",
+    await assign(colleague, second.id),
+    "ticket_closed",
+  );
+  const inClosed = await rpc(admin, "admin_support_tickets", {
+    p_view: "closed",
+    p_limit: 100,
+  });
+  check(
+    "it moves to the closed list",
+    inClosed.rows.some((row) => row.id === second.id) &&
+      !(
+        await rpc(admin, "admin_support_tickets", {
+          p_view: "open",
+          p_limit: 100,
+        })
+      ).rows.some((row) => row.id === second.id),
+  );
+  succeeded("a colleague reopens it", await close(colleague, second.id, false));
+  const reopened = await state(second.id);
+  check(
+    "it's open again, with no closing time",
+    reopened.status === "open" && reopened.closed_at === null,
+  );
+  check(
+    "reopening is audited",
+    (await audited("support.ticket_reopened", second.id)).length === 1,
+  );
+  succeeded(
+    "reopening an open ticket changes nothing",
+    await close(colleague, second.id, false),
+  );
+  check(
+    "and is not audited twice",
+    (await audited("support.ticket_reopened", second.id)).length === 1,
+  );
+  check(
+    "the earlier reply is still there",
+    (await rpc(admin, "admin_support_ticket_replies", { p_id: second.id })).rows
+      .length === 1,
+  );
+
+  // Retention -------------------------------------------------------------------------
+  await db.query(
+    `update public.support_tickets set created_at = now() - interval '13 months' where id = $1`,
+    [second.id],
+  );
+  await db.query(`select private.purge_support_tickets()`);
+  check(
+    "the yearly purge takes a ticket's replies with it",
+    (
+      await db.query(
+        `select count(*)::int as n from public.support_ticket_replies where ticket_id = $1`,
+        [second.id],
+      )
+    ).rows[0].n === 0,
+  );
+}
+
 async function testPhoneNumbers() {
   section("Phone numbers in international format (FIX-17)");
 
@@ -16082,6 +16463,7 @@ try {
   await testAccountDeletion(await freshPatients());
   await testCallWaiting(await freshPatients());
   await testSupportTickets(await freshPatients());
+  await testSupportInbox(await freshPatients());
   await testPhoneNumbers();
   await testConsents();
   await testUpgrade();

@@ -9,6 +9,7 @@ import {
   HouseIcon,
   KeyRoundIcon,
   LayoutDashboardIcon,
+  LifeBuoyIcon,
   PillIcon,
   RouteIcon,
   ScrollTextIcon,
@@ -173,6 +174,7 @@ export const dashboards: Record<DashboardRole, DashboardConfig> = {
     nav: [
       { title: "Doctors", href: "/admin", icon: ShieldCheckIcon },
       { title: "Labs", href: "/admin/labs", icon: FlaskConicalIcon },
+      { title: "Support", href: "/admin/support", icon: LifeBuoyIcon },
       { title: "Audit log", href: "/admin/audit-log", icon: ScrollTextIcon },
     ],
     moreNav: [],

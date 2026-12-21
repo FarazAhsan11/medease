@@ -30,6 +30,11 @@ export const auditActions: Record<string, string> = {
   "visit_summary.edited": "Edited a visit summary",
   "consent.accepted": "Accepted a legal document",
   "consent.withdrawn": "Withdrew a consent",
+  "support.ticket_assigned": "Took a support ticket",
+  "support.ticket_released": "Released a support ticket",
+  "support.ticket_replied": "Answered a support ticket",
+  "support.ticket_closed": "Closed a support ticket",
+  "support.ticket_reopened": "Reopened a support ticket",
 };
 
 export type AuditSearch = {

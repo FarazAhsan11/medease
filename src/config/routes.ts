@@ -180,4 +180,6 @@ export const adminRoutes = {
   labs: "/admin/labs",
   lab: (labId: string) => `/admin/labs/${labId}`,
   auditLog: "/admin/audit-log",
+  support: "/admin/support",
+  supportTicket: (ticketId: string) => `/admin/support/${ticketId}`,
 } as const;

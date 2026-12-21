@@ -87,7 +87,7 @@ export function renderEmail({
 </td></tr>
 <tr><td style="background:${colors.card};border:1px solid ${colors.border};border-radius:16px;padding:32px;">
   <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;font-weight:600;color:${colors.foreground};">${e(heading)}</h1>
-  ${paragraphs.map((paragraph) => `<p style="margin:0 0 16px;font-size:14px;line-height:22px;color:${colors.foreground};">${e(paragraph)}</p>`).join("\n  ")}
+  ${paragraphs.map((paragraph) => `<p style="margin:0 0 16px;font-size:14px;line-height:22px;white-space:pre-line;color:${colors.foreground};">${e(paragraph)}</p>`).join("\n  ")}
   ${codeBlock}
   ${button}
   ${footnote ? `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid ${colors.border};font-size:12px;line-height:18px;color:${colors.muted};">${e(footnote)}</p>` : ""}
