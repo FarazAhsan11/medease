@@ -579,6 +579,8 @@ export function ageOn(dateOfBirth: string, onDate: string) {
 }
 
 export const labBookingErrorMessages: Record<string, string> = {
+  account_deletion_pending:
+    "Your account is scheduled for deletion. Cancel the deletion in Settings to book.",
   not_patient: "Only patient accounts can book lab tests.",
   invalid_booking: "Some of these details aren't valid. Please check them.",
   invalid_items: `Choose between 1 and ${MAX_BOOKING_ITEMS} tests or packages.`,

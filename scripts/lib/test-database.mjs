@@ -45,7 +45,8 @@ const SUPABASE_STUBS = /* sql */ `
     raw_app_meta_data jsonb not null default '{}',
     raw_user_meta_data jsonb not null default '{}',
     last_sign_in_at timestamptz,
-    created_at timestamptz not null default now()
+    created_at timestamptz not null default now(),
+    deleted_at timestamptz
   );
 
   create table auth.mfa_factors (

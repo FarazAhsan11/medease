@@ -15442,6 +15442,440 @@ async function testPatientTodos({ patient, secondPatient }) {
   );
 }
 
+async function testAccountDeletion({ patient, secondPatient }) {
+  section("Deleting an account (AUTH-05)");
+
+  const request = (caller = patient) =>
+    rpc(caller, "request_account_deletion");
+  const cancel = (caller = patient) => rpc(caller, "cancel_account_deletion");
+  const service = { role: "service_role" };
+  const deletionRow = async (userId = patient.id) =>
+    (
+      await db.query(
+        `select * from public.account_deletions where user_id = $1`,
+        [userId],
+      )
+    ).rows[0];
+  const makeDue = (userId = patient.id) =>
+    db.query(
+      `update public.account_deletions
+       set requested_at = now() - interval '15 days',
+         delete_after = now() - interval '1 day'
+       where user_id = $1`,
+      [userId],
+    );
+  const count = async (sql, userId = patient.id) =>
+    Number((await db.query(sql, [userId])).rows[0].count);
+
+  const doctor = await createDoctor();
+  refused(
+    "a doctor can't delete their account here",
+    { ...(await request(doctor)), fn: "patient_caller" },
+    "not_patient",
+  );
+  denied("a guest can't ask", await request(null));
+  for (const [fn, args] of [
+    ["claim_account_deletions", {}],
+    ["purge_account", { p_user_id: patient.id }],
+    ["complete_account_deletion", { p_user_id: patient.id }],
+  ]) {
+    denied(`a patient can't call ${fn}`, await rpc(patient, fn, args));
+  }
+
+  // Bookings still to come are cancelled first.
+  const upcoming = await createAppointment(doctor, patient, { from: 600 });
+  refused(
+    "not with a visit still to come",
+    await request(),
+    "upcoming_visits",
+  );
+  await db.query(
+    `update public.appointments set status = 'cancelled' where id = $1`,
+    [upcoming],
+  );
+
+  const lab = await createLab({ status: "approved" });
+  const selfOf = async (userId) =>
+    (
+      await db.query(
+        `select id from public.care_recipients where account_id = $1 and relation = 'self'`,
+        [userId],
+      )
+    ).rows[0].id;
+  const selfId = await selfOf(patient.id);
+  const labVisit = (
+    await db.query(
+      `insert into public.lab_bookings (
+         request_id, patient_id, care_recipient_id, lab_id, status, collection,
+         visit_date, lab_name, lab_address, lab_phone, patient_name,
+         care_recipient_name, care_recipient_relation, subtotal, total, confirmed_at
+       ) values (
+         gen_random_uuid(), $1, $2, $3, 'processing', 'lab',
+         (now() at time zone 'Asia/Karachi')::date, 'Sql Lab', 'Lahore',
+         '+923000000000', 'Sql Patient', 'Sql Patient', 'self', 1000, 1000, now()
+       ) returning id`,
+      [patient.id, selfId, lab.id],
+    )
+  ).rows[0].id;
+  succeeded(
+    "a lab visit already being processed doesn't stop it",
+    await rpc(patient, "request_account_deletion"),
+  );
+  await db.query(`delete from public.account_deletions where user_id = $1`, [
+    patient.id,
+  ]);
+  await db.query(
+    `update public.lab_bookings set status = 'booked' where id = $1`,
+    [labVisit],
+  );
+  refused(
+    "not with a lab visit still to come",
+    await request(),
+    "open_lab_bookings",
+  );
+  await db.query(
+    `update public.lab_bookings set status = 'cancelled', cancelled_by = 'patient'
+     where id = $1`,
+    [labVisit],
+  );
+
+  // Asking --------------------------------------------------------------------
+  const asked = await request();
+  succeeded("with nothing booked, a patient can ask", asked);
+  const deleteAfter = new Date(asked.data?.[0]?.request_account_deletion);
+  check(
+    "the account goes in 14 days",
+    Math.abs(deleteAfter - Date.now() - 14 * DAY) < MINUTE,
+  );
+  refused(
+    "asking twice is refused",
+    await request(),
+    "deletion_already_requested",
+  );
+  const readBy = async (caller, userId) =>
+    (
+      await as(
+        caller,
+        `select user_id from public.account_deletions where user_id = $1`,
+        [userId],
+      )
+    ).rows?.length ?? 0;
+  check(
+    "the patient can see it, another account can't",
+    (await readBy(patient, patient.id)) === 1 &&
+      (await readBy(secondPatient, patient.id)) === 0,
+  );
+  denied(
+    "nobody writes the table directly",
+    await as(
+      patient,
+      `update public.account_deletions set delete_after = now() where user_id = $1`,
+      [patient.id],
+    ),
+  );
+  check(
+    "asking is audited",
+    (await count(
+      `select count(*) from public.audit_log
+       where action = 'account.deletion_requested' and target_id = $1`,
+    )) === 2,
+  );
+
+  const booking = await createAppointment(doctor, patient, { from: 900 }).then(
+    () => ({ error: null }),
+    (error) => ({ error }),
+  );
+  refused(
+    "no new booking while it's scheduled",
+    { ...booking, fn: "refuse_booking_during_deletion" },
+    "account_deletion_pending",
+  );
+
+  // Undoing -------------------------------------------------------------------
+  succeeded("the patient can undo it", await cancel());
+  check("undoing removes the request", !(await deletionRow()));
+  refused(
+    "undoing with nothing asked is refused",
+    await cancel(),
+    "no_deletion_requested",
+  );
+  succeeded("bookings work again", await createAppointment(doctor, patient, {
+    from: 900,
+  }).then(() => ({}), (error) => ({ error })));
+  await db.query(
+    `update public.appointments set status = 'cancelled'
+     where patient_id = $1 and starts_at > now()`,
+    [patient.id],
+  );
+
+  // Data the purge should remove or keep ---------------------------------------
+  const kept = await startedVisit(doctor, patient, { status: "completed" });
+  await db.query(
+    `update public.care_recipients
+     set allergies = '{penicillin}', blood_group = 'A+', weight_kg = 70
+     where id = $1`,
+    [selfId],
+  );
+  const child = (
+    await db.query(
+      `insert into public.care_recipients (account_id, relation, first_name, last_name)
+       values ($1, 'child', 'Sql', 'Child') returning id`,
+      [patient.id],
+    )
+  ).rows[0].id;
+  await db.query(
+    `insert into public.patient_documents
+       (patient_id, care_recipient_id, kind, title, storage_path, content_type)
+     values ($1::uuid, $2, 'other', 'Scan', $1::text || '/scan.pdf', 'application/pdf')`,
+    [patient.id, selfId],
+  );
+  await db.query(
+    `insert into private.checked_uploads (bucket, path, owner_id)
+     values ('patient-documents', $1::text || '/scan.pdf', $1::uuid),
+       ('patient-documents', $1::text || '/unsaved.pdf', $1::uuid)`,
+    [patient.id],
+  );
+  const conversation = (
+    await db.query(
+      `insert into public.conversations (doctor_id, patient_id)
+       values ($1, $2) returning id`,
+      [doctor.id, patient.id],
+    )
+  ).rows[0].id;
+  await db.query(
+    `insert into public.messages (conversation_id, sender_id, recipient_id, body)
+     values ($1, $2, $3, 'Hello')`,
+    [conversation, patient.id, doctor.id],
+  );
+  await db.query(
+    `insert into public.notifications (user_id, kind, href)
+     values ($1, 'appointment_booked', '/patient')`,
+    [patient.id],
+  );
+  await db.query(
+    `insert into public.patient_addresses
+       (account_id, label, street_address, area, city, contact_phone)
+     values ($1, 'Home', 'House 1', 'Gulberg', 'Lahore', '+923001234567')`,
+    [patient.id],
+  );
+
+  // Due, then purged ------------------------------------------------------------
+  succeeded("asking again", await request());
+  refused(
+    "the job leaves a request that isn't due",
+    await rpc(service, "purge_account", { p_user_id: patient.id }),
+    "deletion_not_due",
+  );
+  refused(
+    "and won't mark it done",
+    await rpc(service, "complete_account_deletion", { p_user_id: patient.id }),
+    "deletion_not_due",
+  );
+  const claim = () => rpc(service, "claim_account_deletions");
+  const claimedFor = (result) =>
+    (result.data ?? []).find((row) => row.user_id === patient.id);
+  check("a request that isn't due isn't claimed", !claimedFor(await claim()));
+
+  await makeDue();
+  refused(
+    "once it's due it can't be undone",
+    await cancel(),
+    "deletion_in_progress",
+  );
+  const claimed = claimedFor(await claim());
+  check(
+    "the job claims it with every uploaded file",
+    claimed?.document_paths?.length === 2 &&
+      claimed.document_paths.includes(`${patient.id}/unsaved.pdf`),
+    JSON.stringify(claimed?.document_paths),
+  );
+  check(
+    "not again within the hour",
+    !claimedFor(await claim()),
+  );
+
+  const purged = await rpc(service, "purge_account", { p_user_id: patient.id });
+  check(
+    "the job purges it, with the login still there",
+    !purged.error && purged.data?.[0]?.purge_account === false,
+    purged.error?.message ?? "",
+  );
+  await db.query(`update auth.users set deleted_at = now() where id = $1`, [
+    patient.id,
+  ]);
+  const again = await rpc(service, "purge_account", { p_user_id: patient.id });
+  check(
+    "a retry after the login is gone purges again and says so",
+    !again.error && again.data?.[0]?.purge_account === true,
+    again.error?.message ?? "",
+  );
+  const gone = [
+    ["patient_documents", "patient_id"],
+    ["conversations", "patient_id"],
+    ["notifications", "user_id"],
+    ["patient_addresses", "account_id"],
+    ["patient_profiles", "id"],
+  ];
+  for (const [table, column] of gone) {
+    check(
+      `${table} are removed`,
+      (await count(
+        `select count(*) from public.${table} where ${column} = $1`,
+      )) === 0,
+    );
+  }
+  check(
+    "messages go with the conversation",
+    (await count(
+      `select count(*) from public.messages where sender_id = $1`,
+    )) === 0,
+  );
+  check(
+    "upload checks are removed",
+    (await count(
+      `select count(*) from private.checked_uploads where owner_id = $1`,
+    )) === 0,
+  );
+  check(
+    "the visit is kept",
+    (await appointmentRow(kept))?.status === "completed",
+  );
+  const self = (
+    await db.query(`select * from public.care_recipients where id = $1`, [
+      selfId,
+    ])
+  ).rows[0];
+  check(
+    "the person in it stays, without the medical profile they typed in",
+    self &&
+      self.allergies.length === 0 &&
+      self.blood_group === null &&
+      self.weight_kg === null,
+  );
+  check(
+    "a family member with no records goes",
+    (await count(
+      `select count(*) from public.care_recipients where id = $1`,
+      child,
+    )) === 0,
+  );
+  check(
+    "consents are kept as evidence, withdrawn",
+    (await count(
+      `select count(*) from public.user_consents where user_id = $1`,
+    )) > 0 &&
+      (await count(
+        `select count(*) from public.user_consents
+         where user_id = $1 and withdrawn_at is null`,
+      )) === 0,
+  );
+
+  succeeded(
+    "the job marks it done",
+    await rpc(service, "complete_account_deletion", { p_user_id: patient.id }),
+  );
+  check("it's recorded as done", Boolean((await deletionRow())?.completed_at));
+
+  // A token issued before the deletion still works for up to an hour.
+  const afterDeletion = (label, result) =>
+    refused(
+      label,
+      { ...result, fn: "refuse_write_after_deletion" },
+      "account_deleted",
+    );
+  afterDeletion(
+    "a deleted account can't accept the terms again",
+    await rpc(patient, "accept_consents", {
+      p_consents: [{ document: "terms", version: "1.1" }],
+    }),
+  );
+  afterDeletion(
+    "or start a conversation",
+    await db
+      .query(
+        `insert into public.conversations (doctor_id, patient_id)
+         values ($1::uuid, $2::uuid)`,
+        [doctor.id, patient.id],
+      )
+      .then(
+        () => ({ error: null }),
+        (error) => ({ error }),
+      ),
+  );
+  const lateBooking = await createAppointment(doctor, patient, {
+    from: 1200,
+  }).then(
+    () => ({ error: null }),
+    (error) => ({ error }),
+  );
+  refused(
+    "or book",
+    { ...lateBooking, fn: "refuse_booking_during_deletion" },
+    "account_deletion_pending",
+  );
+  check(
+    "purging and finishing are audited",
+    (await count(
+      `select count(*) from public.audit_log
+       where action in ('account.purged', 'account.deleted') and target_id = $1`,
+    )) === 3,
+  );
+
+  // A request that keeps failing stops after five tries.
+  succeeded("another patient asks", await request(secondPatient));
+  await makeDue(secondPatient.id);
+  await db.query(
+    `update public.account_deletions set attempts = 5 where user_id = $1`,
+    [secondPatient.id],
+  );
+  check(
+    "five failed tries and it's left for a person",
+    !((await claim()).data ?? []).some(
+      (row) => row.user_id === secondPatient.id,
+    ),
+  );
+
+  // The hourly job ---------------------------------------------------------------
+  const { rows: jobs } = await db.query(
+    `select schedule, command from cron.job where jobname = 'account-deletions'`,
+  );
+  check("the job runs hourly", jobs[0]?.schedule === "17 * * * *");
+  denied(
+    "a user can't start it",
+    await rpc(patient, "request_account_deletions", {}, "private"),
+  );
+  const calls = async () =>
+    Number(
+      (
+        await db.query(
+          `select count(*) from net.requests where url like '%/api/cron/account-deletions'`,
+        )
+      ).rows[0].count,
+    );
+  const before = await calls();
+  await db.query(jobs[0].command);
+  const secrets = Number(
+    (
+      await db.query(
+        `select count(*) from vault.decrypted_secrets
+         where name in ('reminders_site_url', 'reminders_cron_secret')`,
+      )
+    ).rows[0].count,
+  );
+  check("with nothing due it doesn't call the route", (await calls()) === before);
+  await db.query(
+    `update public.account_deletions set attempts = 0, last_attempt_at = null
+     where user_id = $1`,
+    [secondPatient.id],
+  );
+  await db.query(jobs[0].command);
+  check(
+    "with a due request it calls the route",
+    (await calls()) === before + (secrets === 2 ? 1 : 0),
+    `${secrets} secrets`,
+  );
+}
+
 const globalGuestFunctions = [];
 const globalGuestTables = [];
 
@@ -15507,6 +15941,7 @@ try {
   await testLabProfile(await freshPatients());
   await testDoctorLists(await freshPatients());
   await testPatientTodos(await freshPatients());
+  await testAccountDeletion(await freshPatients());
   await testCallWaiting(await freshPatients());
   await testPhoneNumbers();
   await testConsents();

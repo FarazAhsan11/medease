@@ -36,6 +36,8 @@ const messages: Record<string, string> = {
     "The outcome can only be changed within 24 hours of marking it.",
   not_doctor: "Only doctors can change a schedule.",
   overlapping_hours: "Some of your hours overlap. Adjust them and try again.",
+  account_deletion_pending:
+    "Your account is scheduled for deletion. Cancel the deletion in Settings to book.",
   consent_required:
     "Booking needs your telemedicine consent. You can give it in Settings.",
   invalid_schedule:

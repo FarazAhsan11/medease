@@ -23,6 +23,7 @@ const messages: Record<string, string> = {
   not_consented: "You haven't given this consent.",
   upcoming_appointments:
     "You have a visit booked. Cancel it first, then withdraw your consent.",
+  account_deleted: "This account has been deleted.",
 };
 
 const consentError = (error: Parameters<typeof databaseErrorState>[0]) =>

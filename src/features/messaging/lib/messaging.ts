@@ -160,6 +160,7 @@ export const messagesRoutes = {
 } as const;
 
 export const messageErrors: Record<string, string> = {
+  account_deleted: "This account has been deleted.",
   not_allowed: "Only patients and doctors can send messages.",
   no_appointment:
     "Messaging opens once you have a booking together, and closes if every booking is cancelled.",

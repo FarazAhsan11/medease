@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
 import { DashboardPageHeader } from "@/components/shared/dashboard-page-header";
+import { DeleteAccountCard } from "@/features/account-deletion/components/delete-account-card";
+import { getAccountDeletion } from "@/features/account-deletion/data/account-deletion";
 import { AddressesCard } from "@/features/addresses/components/addresses-card";
 import { getPatientAddresses } from "@/features/addresses/data/addresses";
 import { ChangePasswordCard } from "@/features/auth/components/change-password-card";
@@ -33,6 +35,7 @@ export default async function PatientSettingsPage() {
     consentGiven,
     medicineReminders,
     emailPreferences,
+    deletion,
   ] = await Promise.all([
     getPatientProfile(user.id, user.email),
     getPatientAddresses(user.id),
@@ -41,6 +44,7 @@ export default async function PatientSettingsPage() {
     hasTelemedicineConsent(),
     getMedicineReminders(user.id),
     getEmailPreferences(user.id),
+    getAccountDeletion(user.id),
   ]);
 
   return (
@@ -69,6 +73,7 @@ export default async function PatientSettingsPage() {
           <TwoFactorCard enabled={Boolean(factorId)} />
           <ChangePasswordCard />
           <TelemedicineConsentCard given={consentGiven} />
+          <DeleteAccountCard deletion={deletion} />
         </div>
       </div>
     </>

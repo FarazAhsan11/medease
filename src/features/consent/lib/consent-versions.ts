@@ -1,7 +1,11 @@
 import type { DashboardRole } from "@/config/dashboards";
 import { getLegalDocument } from "@/features/legal/data/legal-documents";
 
-import { requiredConsents, type ConsentDocument } from "./consent-documents";
+import {
+  requiredConsents,
+  TELEMEDICINE_CONSENT,
+  type ConsentDocument,
+} from "./consent-documents";
 
 export type ConsentRow = {
   document: string;
@@ -23,13 +27,16 @@ export const withVersions = (documents: readonly ConsentDocument[]) =>
     version: currentVersion(document),
   }));
 
-// Rows come newest first. A withdrawal stands until the person changes their
-// mind in Settings: asking again at every sign-in would make it meaningless.
+// Rows come newest first. A telemedicine withdrawal stands until the person
+// changes their mind in Settings: asking again at every sign-in would make it
+// meaningless. Other documents are only withdrawn when the account is deleted
+// (AUTH-05), so a session left over from it is sent to accept them again, and
+// the database refuses that.
 export function getPendingDocuments(role: DashboardRole, rows: ConsentRow[]) {
   return requiredConsents[role].filter((document) => {
     const latest = rows.find((row) => row.document === document);
     if (!latest) return true;
-    if (latest.withdrawn_at) return false;
+    if (latest.withdrawn_at) return document !== TELEMEDICINE_CONSENT;
 
     return latest.version !== currentVersion(document);
   });

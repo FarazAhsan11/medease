@@ -138,6 +138,13 @@ export const rateLimits = {
     limit: 120,
     windowSeconds: ONE_HOUR,
   },
+  // AUTH-05. Asking for or undoing account deletion; each ask checks the
+  // password, so keep guessing slow.
+  accountDeletionUser: {
+    name: "account-deletion-user",
+    limit: 10,
+    windowSeconds: ONE_HOUR,
+  },
   // Accepting the AI assistant notice: once per version, so a few is plenty.
   aiNoticeUser: { name: "ai-notice-user", limit: 10, windowSeconds: ONE_HOUR },
   // AI-03. Each message to the AI assistant costs a model call: a few

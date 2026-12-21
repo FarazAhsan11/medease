@@ -8,7 +8,7 @@ export const privacyPolicy: LegalDocument = {
   slug: "privacy",
   title: "Privacy Policy",
   summary: `What personal data ${name} holds, why we hold it, who can see it and how long we keep it.`,
-  version: "1.5",
+  version: "1.6",
   updated: "21 December 2026",
   sections: [
     {
@@ -144,17 +144,12 @@ export const privacyPolicy: LegalDocument = {
               "Deleted",
             ],
             [
-              "Appointments, prescriptions, medical certificates, visit summaries, lab test orders and doctors' notes",
+              "Appointments, prescriptions, medical certificates, visit summaries, lab test orders, lab bookings and reports, and doctors' notes",
               "7 years after the last visit. For a minor, until they turn 25",
               "Kept, no longer linked to your identity",
             ],
             ["Documents you upload", "Until you delete them", "Deleted"],
             ["Saved addresses", "Until you delete them", "Deleted"],
-            [
-              "Lab bookings and reports",
-              "While your account is open",
-              "Deleted",
-            ],
             ["Messages", "2 years after the last message", "Deleted"],
             [
               "Doctor and lab verification documents",
@@ -162,6 +157,7 @@ export const privacyPolicy: LegalDocument = {
               "Deleted after 1 year",
             ],
             ["Security log", "7 years", "Kept, ids only"],
+            ["Record of the consents you gave", "7 years", "Kept, ids only"],
             ["Call details", "1 year", "Deleted"],
             ["Notifications and reminder log", "90 days", "Deleted"],
             ["Sign-in tokens", "30 days after they expire", "Deleted"],
@@ -176,7 +172,7 @@ export const privacyPolicy: LegalDocument = {
         [
           "Ask for a copy of your data.",
           "Correct your details in your account. To correct a clinical record, ask the doctor who wrote it.",
-          "Ask us to delete your account. Clinical records are kept for the period above, because doctors must be able to answer for the care they gave.",
+          "Delete your account in Settings, after cancelling any booked visits. It is deleted 14 days later, and you can cancel until then. Clinical records are kept for the period above, because doctors must be able to answer for the care they gave.",
           "Withdraw your consent. We can no longer offer consultations after that, and what was done before stays lawful.",
         ],
         "Contact us to use any of these rights. We will confirm it is you before acting.",
