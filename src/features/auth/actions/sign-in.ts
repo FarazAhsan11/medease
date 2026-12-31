@@ -10,6 +10,7 @@ import { signInSchema } from "@/features/auth/schemas/sign-in";
 import { getPostLoginPath } from "@/lib/auth/redirects";
 import { getRoleFromAppMetadata } from "@/lib/auth/roles";
 import { isSecondFactorRequired } from "@/lib/auth/session";
+import { botCheckError } from "@/lib/bot-check.server";
 import { setFlash } from "@/lib/flash.server";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
@@ -31,6 +32,9 @@ export const signIn = withFormErrors(
     const next = formData.get("next");
 
     if (!parsed.success) return validationError(parsed.error);
+
+    const bot = await botCheckError("sign-in");
+    if (bot) return bot;
 
     const limited =
       (await isIpRateLimited(rateLimits.signInIp)) ||

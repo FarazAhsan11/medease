@@ -10,6 +10,7 @@ import {
   patientSignUpSchema,
   type SignUpState,
 } from "@/features/auth/schemas/sign-up";
+import { botCheckError } from "@/lib/bot-check.server";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError } from "@/lib/form-state";
 import {
@@ -18,9 +19,12 @@ import {
   rateLimits,
 } from "@/lib/rate-limit.server";
 
-// The rate limit first, so the breach lookup can't be used to test passwords
-// in bulk.
+// The bot check and rate limit first, so the breach lookup can't be used to
+// test passwords in bulk.
 async function signUpBlocked(password: string) {
+  const bot = await botCheckError("sign-up");
+  if (bot) return bot;
+
   if (await isIpRateLimited(rateLimits.signUpIp)) {
     return formError(RATE_LIMITED_MESSAGE, "rate_limited");
   }

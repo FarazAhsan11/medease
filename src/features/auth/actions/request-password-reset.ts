@@ -3,6 +3,7 @@
 import { sendPasswordResetEmail } from "@/features/auth/lib/auth-emails";
 import { findAuthUserByEmail } from "@/features/auth/lib/auth-users";
 import { forgotPasswordSchema } from "@/features/auth/schemas/password";
+import { botCheckError } from "@/lib/bot-check.server";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
 import {
@@ -17,6 +18,9 @@ export const requestPasswordReset = withFormErrors(
       email: formData.get("email"),
     });
     if (!parsed.success) return validationError(parsed.error);
+
+    const bot = await botCheckError("password reset");
+    if (bot) return bot;
 
     if (await isIpRateLimited(rateLimits.passwordResetIp)) {
       return formError(RATE_LIMITED_MESSAGE, "rate_limited");

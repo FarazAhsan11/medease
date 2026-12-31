@@ -3,6 +3,7 @@
 import { sendConfirmationEmail } from "@/features/auth/lib/auth-emails";
 import { findAuthUserByEmail } from "@/features/auth/lib/auth-users";
 import { emailSchema } from "@/features/auth/schemas/sign-in";
+import { botCheckError } from "@/lib/bot-check.server";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, type FormState } from "@/lib/form-state";
 import {
@@ -15,6 +16,9 @@ export const resendConfirmation = withFormErrors(
   async (_previousState: FormState, formData: FormData) => {
     const parsed = emailSchema.safeParse(formData.get("email"));
     if (!parsed.success) return formError("Enter a valid email address.");
+
+    const bot = await botCheckError("resend confirmation");
+    if (bot) return bot;
 
     if (await isIpRateLimited(rateLimits.resendConfirmationIp)) {
       return formError(RATE_LIMITED_MESSAGE, "rate_limited");

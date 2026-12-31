@@ -3,7 +3,7 @@
 import { databaseErrorState } from "@/lib/database-errors";
 import { UNEXPECTED_ERROR_MESSAGE } from "@/lib/errors";
 import { getSupportEmail } from "@/lib/env.server";
-import { isBotRequest } from "@/lib/bot-check.server";
+import { botCheckError } from "@/lib/bot-check.server";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
 import { sendMailAfterResponse } from "@/lib/mailer.server";
@@ -33,12 +33,8 @@ export const sendContactMessage = withFormErrors(
     const parsed = contactMessageSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return validationError(parsed.error);
 
-    if (await isBotRequest()) {
-      return formError(
-        "We couldn't send your message. Please try again.",
-        "bot_check_failed",
-      );
-    }
+    const bot = await botCheckError("contact");
+    if (bot) return bot;
 
     if (await isIpRateLimited(rateLimits.contactIp)) {
       return formError(RATE_LIMITED_MESSAGE, "rate_limited");
