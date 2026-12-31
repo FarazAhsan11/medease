@@ -45,7 +45,8 @@ type Options = {
 
 // One side of a two-person WebRTC call. Supabase Realtime (a private channel,
 // guarded by database policies) carries the setup messages; video and audio
-// flow directly between the browsers.
+// flow directly between the browsers, or through a relay where a network
+// blocks that.
 //
 // Uses the "perfect negotiation" pattern so either side can start or restart
 // the connection without both offering at once: the patient is the polite
@@ -61,6 +62,7 @@ export class CallConnection {
   private connectedOnce = false;
   private closed = false;
   private media: MediaState;
+  private iceServers: IceServer[];
   // Identifies this tab. A refreshed tab gets a new id, which tells the
   // other side to drop the old connection instead of reusing it.
   private readonly sessionId = crypto.randomUUID();
@@ -68,6 +70,7 @@ export class CallConnection {
 
   constructor(private readonly options: Options) {
     this.media = options.media;
+    this.iceServers = options.iceServers;
   }
 
   private get polite() {
@@ -123,10 +126,12 @@ export class CallConnection {
     this.channel = null;
   }
 
-  // Start over after a failure (for example a blocked network).
-  retry() {
+  // Start over after a failure (for example a blocked network), with fresh
+  // relay credentials in case the first ones couldn't be had.
+  retry(iceServers: IceServer[]) {
+    if (this.closed) return;
+    this.iceServers = iceServers;
     this.closePeer();
-    this.restartedIce = false;
     this.handlePresence();
   }
 
@@ -178,11 +183,12 @@ export class CallConnection {
     if (this.pc) return this.pc;
 
     this.clearOfferTimer();
-    const { iceServers, localStream, events } = this.options;
-    const pc = new RTCPeerConnection({ iceServers });
+    const { localStream, events } = this.options;
+    const pc = new RTCPeerConnection({ iceServers: this.iceServers });
     this.pc = pc;
     this.makingOffer = false;
     this.ignoreOffer = false;
+    this.restartedIce = false;
 
     for (const track of localStream.getTracks()) {
       pc.addTrack(track, localStream);

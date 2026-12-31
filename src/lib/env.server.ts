@@ -135,19 +135,18 @@ function readPaymentEnv(): PaymentEnv | null {
   return result.data;
 }
 
-// Optional TURN relay for video calls on networks that block direct
-// connections. Without it calls use free public STUN servers only.
+// Cloudflare TURN key (CALL-03): relays video calls on networks that block
+// direct connections. A production build on Vercel fails without it
+// (next.config.ts); elsewhere calls go direct only.
 const turnEnvSchema = z.object({
-  TURN_URLS: z.string().min(1),
-  TURN_USERNAME: z.string().min(1),
-  TURN_CREDENTIAL: z.string().min(1),
+  TURN_KEY_ID: z.string().min(1),
+  TURN_KEY_API_TOKEN: z.string().min(1),
 });
 
 export function getTurnEnv() {
   const result = turnEnvSchema.safeParse({
-    TURN_URLS: process.env.TURN_URLS,
-    TURN_USERNAME: process.env.TURN_USERNAME,
-    TURN_CREDENTIAL: process.env.TURN_CREDENTIAL,
+    TURN_KEY_ID: process.env.TURN_KEY_ID,
+    TURN_KEY_API_TOKEN: process.env.TURN_KEY_API_TOKEN,
   });
 
   return result.success ? result.data : null;

@@ -66,7 +66,7 @@ export function CallLobby({
         </p>
         <p className="mt-4 flex items-start gap-1.5 border-t pt-4 text-xs text-muted-foreground">
           <LockKeyholeIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          Video and audio go directly between you and {other.name}; MedEase
+          Video and audio are encrypted between you and {other.name}; MedEase
           doesn&apos;t record calls.
         </p>
       </div>

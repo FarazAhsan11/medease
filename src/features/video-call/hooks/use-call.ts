@@ -10,7 +10,10 @@ import {
   type ConnectionStatus,
   type MediaState,
 } from "@/features/video-call/lib/call-connection";
-import type { IceServer } from "@/features/video-call/lib/ice-servers";
+import {
+  STUN_ONLY,
+  type IceServer,
+} from "@/features/video-call/lib/ice-servers";
 import {
   describeMediaError,
   isMissingDevice,
@@ -25,7 +28,6 @@ type UseCallOptions = {
   appointmentId: string;
   role: CallRole;
   otherName: string;
-  iceServers: IceServer[];
 };
 
 const AUDIO: MediaTrackConstraints = {
@@ -55,13 +57,23 @@ async function getMedia() {
   }
 }
 
+const ICE_SERVERS_TIMEOUT_MS = 6000;
+
+// No relay is better than no call: if the request fails or stalls, a direct
+// connection may still work.
+async function loadIceServers(appointmentId: string): Promise<IceServer[]> {
+  try {
+    const response = await fetch(`/api/calls/${appointmentId}/ice-servers`, {
+      signal: AbortSignal.timeout(ICE_SERVERS_TIMEOUT_MS),
+    });
+    return response.ok ? await response.json() : STUN_ONLY;
+  } catch {
+    return STUN_ONLY;
+  }
+}
+
 // Camera and microphone, the lobby → call → ended flow, and the connection.
-export function useCall({
-  appointmentId,
-  role,
-  otherName,
-  iceServers,
-}: UseCallOptions) {
+export function useCall({ appointmentId, role, otherName }: UseCallOptions) {
   const [phase, setPhase] = useState<CallPhase>("preparing");
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
@@ -125,6 +137,7 @@ export function useCall({
       active = false;
       void connectionRef.current?.leave();
       streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
     };
   }, [applyStream, applyMediaError]);
 
@@ -152,6 +165,10 @@ export function useCall({
     setStatus("joining");
     setPhase("in-call");
 
+    const iceServers = await loadIceServers(appointmentId);
+    // Hung up, or left the page, in the meantime.
+    if (streamRef.current !== stream || connectionRef.current) return;
+
     const connection = new CallConnection({
       supabase: createClient(),
       appointmentId,
@@ -170,7 +187,14 @@ export function useCall({
     });
     connectionRef.current = connection;
     await connection.join();
-  }, [appointmentId, role, iceServers, otherName, end]);
+  }, [appointmentId, role, otherName, end]);
+
+  const retry = useCallback(async () => {
+    const connection = connectionRef.current;
+    if (!connection) return;
+    setStatus("connecting");
+    connection.retry(await loadIceServers(appointmentId));
+  }, [appointmentId]);
 
   const toggle = useCallback((kind: "audio" | "video") => {
     const stream = streamRef.current;
@@ -206,7 +230,7 @@ export function useCall({
     startMedia,
     join,
     end,
-    retry: () => connectionRef.current?.retry(),
+    retry,
     toggleMic: () => toggle("audio"),
     toggleCam: () => toggle("video"),
   };

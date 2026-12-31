@@ -3,6 +3,17 @@ import type { NextConfig } from "next";
 
 import { noindexPaths } from "./src/config/indexing";
 
+// CALL-03: without a relay, calls fail on many office and mobile networks.
+// Failing the build keeps the deployment that already works online.
+if (
+  process.env.VERCEL_ENV === "production" &&
+  !(process.env.TURN_KEY_ID && process.env.TURN_KEY_API_TOKEN)
+) {
+  throw new Error(
+    "Set TURN_KEY_ID and TURN_KEY_API_TOKEN for production (docs/call-relay.md).",
+  );
+}
+
 const isDev = process.env.NODE_ENV !== "production";
 
 const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL

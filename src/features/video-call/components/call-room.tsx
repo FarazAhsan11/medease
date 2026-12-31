@@ -27,7 +27,6 @@ import type {
   ConnectionStatus,
 } from "@/features/video-call/lib/call-connection";
 import { formatCountdown } from "@/features/video-call/lib/call-time";
-import type { IceServer } from "@/features/video-call/lib/ice-servers";
 import type { RunningLate } from "@/features/video-call/lib/running-late";
 import { useNow } from "@/hooks/use-now";
 import { formatDate, formatTime } from "@/lib/datetime";
@@ -40,7 +39,6 @@ type CallRoomProps = {
   startsAt: string;
   endsAt: string;
   timezone: string;
-  iceServers: IceServer[];
   backHref: string;
   // The doctor's latest "running late" message, for the patient (CALL-06).
   runningLate: RunningLate | null;
@@ -65,7 +63,6 @@ export function CallRoom({
   startsAt,
   endsAt,
   timezone,
-  iceServers,
   backHref,
   runningLate: initialRunningLate,
 }: CallRoomProps) {
@@ -75,7 +72,6 @@ export function CallRoom({
     appointmentId,
     role,
     otherName: other.name,
-    iceServers,
   });
   const { phase, end } = call;
   const notices = useWaitingNotices({

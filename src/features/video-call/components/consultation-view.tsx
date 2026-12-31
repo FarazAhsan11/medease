@@ -12,7 +12,6 @@ import {
   getRunningLate,
 } from "@/features/video-call/data/call-appointment";
 import type { CallRole } from "@/features/video-call/lib/call-connection";
-import { getIceServers } from "@/features/video-call/lib/ice-servers";
 import { bookedByLabel } from "@/features/family/lib/relations";
 
 type ConsultationViewProps = {
@@ -65,7 +64,6 @@ export async function ConsultationView({
           startsAt={appointment.startsAt}
           endsAt={appointment.endsAt}
           timezone={appointment.timezone}
-          iceServers={getIceServers()}
           backHref={backHref}
           runningLate={runningLate}
         />

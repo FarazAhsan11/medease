@@ -8,7 +8,7 @@ export const privacyPolicy: LegalDocument = {
   slug: "privacy",
   title: "Privacy Policy",
   summary: `What personal data ${name} holds, why we hold it, who can see it and how long we keep it.`,
-  version: "1.8",
+  version: "1.9",
   updated: "31 December 2026",
   sections: [
     {
@@ -99,9 +99,9 @@ export const privacyPolicy: LegalDocument = {
               "United States and other countries",
             ],
             [
-              "Google",
-              "Helping two browsers connect for a video call",
-              "IP addresses only",
+              "Cloudflare",
+              "Helping two browsers connect for a video call, and passing the call on when they cannot connect directly",
+              "IP addresses, and the encrypted video and audio of a call it passes on, which it cannot see or hear and does not keep",
               "United States and other countries",
             ],
             [
@@ -184,7 +184,7 @@ export const privacyPolicy: LegalDocument = {
     {
       title: "Security",
       body: [
-        "Data is encrypted in transit, and database rules decide who can read each record. Doctors, labs and administrators must use two-factor sign-in, and patients can turn it on. Video calls run directly between the two browsers, encrypted, and are not recorded.",
+        "Data is encrypted in transit, and database rules decide who can read each record. Doctors, labs and administrators must use two-factor sign-in, and patients can turn it on. Video calls are encrypted between the two browsers and are not recorded. They run directly between them where the networks allow it, and otherwise through a relay that cannot see or hear them.",
         "When you choose a password, we check that it has not appeared in a known data breach, using the Have I Been Pwned service. Only the first five characters of a one-way code made from the password are sent, never the password itself or anything that identifies you.",
         "No system is completely secure. If a breach puts your data at risk, we will tell you and the relevant authorities, aiming to do so within 72 hours.",
       ],

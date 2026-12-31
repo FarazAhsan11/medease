@@ -9,8 +9,8 @@ export const telemedicineConsent: LegalDocument = {
   title: "Telemedicine Consent",
   summary:
     "What an online consultation can and cannot do, and what you agree to before having one.",
-  version: "1.0",
-  updated: "2 November 2026",
+  version: "1.1",
+  updated: "31 December 2026",
   sections: [
     {
       title: "What telemedicine is",
@@ -43,13 +43,13 @@ export const telemedicineConsent: LegalDocument = {
     {
       title: "Privacy during the call",
       body: [
-        "The video runs directly between your browser and your doctor's, encrypted. It is not recorded by us. Your doctor keeps a record of the consultation, as they would for a visit to a clinic.",
+        "The video is encrypted between your browser and your doctor's. It runs directly between them where your networks allow it, and otherwise through a relay that cannot see or hear it. It is not recorded by us. Your doctor keeps a record of the consultation, as they would for a visit to a clinic.",
       ],
     },
     {
       title: "Your data leaves Pakistan",
       body: [
-        `${name} stores and processes your personal and health data outside Pakistan, in South Korea and the United States. The Privacy Policy lists each provider and what it handles. By giving this consent, you agree to your data being moved there.`,
+        `${name} stores and processes your personal and health data outside Pakistan, in South Korea, the United States and other countries. The Privacy Policy lists each provider and what it handles. By giving this consent, you agree to your data being moved there.`,
       ],
     },
     {

@@ -44,7 +44,8 @@ Requirement status is in [srs.md](./srs.md).
 - SUP-02 contact form is built (2026-12-22) and tested on the dev server against the real database with a stand-in mail server: Send saves a `support_tickets` row (`create_support_ticket`, secret key only, a reference like `SUP-873ZZGX2`), emails the sender a reference with no copy of the message, and copies the whole message to `SUPPORT_EMAIL` when it's set. Guards in order: Zod, Vercel BotID (`isBotRequest`, fails open so an outage doesn't stop people writing), 5 an hour per IP (`rateLimits.contactIp`), then the database (lengths, an address that looks like one, 5 tickets a day per address). Tickets are deleted after a year by the daily `support-ticket-purge` job; the Privacy Policy is at 1.7 (contact messages, retention, support team), so everyone is asked again. `20261222120000_support_tickets.sql` is applied. **You need to**: set `SUPPORT_EMAIL` on Vercel (BotID needs no switch: checked 2026-12-31). Next: ADM-11, the admin inbox that reads `support_tickets` (assign, reply by email, close; the table has no read policy yet). One test ticket from `visitor-test@example.invalid` is in the production table; the purge removes it.
 - SUP-07 launch content check is done (2026-12-31): no invented rating, testimonials, sample vitals or sample medicine shop; the home, About, FAQ and sign-in copy describes only what works, and the Terms are at 1.2, so everyone accepts them again. The AI assistant is off until `AI_ASSISTANT_ENABLED=true`. Still to confirm: the support phone and hours in `src/config/site.ts` and `src/features/contact/data/contact-info.ts`.
 - AUTH-07 is built (2026-12-31): sign-in, sign-up, resend, reset requests and the contact form go through Vercel BotID (`docs/bot-protection.md`). Tested on a local production build, then on a Vercel preview with the real check: a browser gets through, the same request unsigned is refused. The Privacy Policy is at 1.8, so everyone accepts it again.
-- Then the rest of Phase 0: CALL-03, NTF-04, OBS-01.
+- CALL-03 call relay is built (2026-12-31, `docs/call-relay.md`): calls on networks that block direct connections go through Cloudflare TURN, with credentials that end with the call window. Tested on a production build with a stand-in relay. The Privacy Policy is at 1.9 and the Telemedicine Consent at 1.1, so everyone accepts them again. **You need to**: create the TURN key in Cloudflare and set `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` on Vercel before the next push to main, because production builds fail without them; then test one call with a phone on mobile data.
+- Then the rest of Phase 0: NTF-04, OBS-01.
 
 **Waiting on you or others**: REL-01 and REL-02 (paid Supabase, staging). PAY-07: a merchant account with a payment provider, then its adapter and the legal updates on the launch checklist in `docs/payments.md`. CMPL-03: counsel reviews the five legal documents, which finishes SUP-01. Points to raise:
 
@@ -54,7 +55,7 @@ Requirement status is in [srs.md](./srs.md).
 - Retention periods are promises ahead of the code: only notifications and the reminder log purge automatically today (PRV-05).
 - Deletion and data export are by email until AUTH-05 and AUTH-08 exist.
 - The 72-hour breach target has no plan behind it yet (PRV-07).
-- Google receives email content: moving off Gmail (NTF-04) changes the provider table. A TURN relay (CALL-03) adds a provider too.
+- Google receives email content: moving off Gmail (NTF-04) changes the provider table.
 
 Last updated: 2026-11-11
 

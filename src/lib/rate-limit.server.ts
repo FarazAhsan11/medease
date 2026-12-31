@@ -138,6 +138,12 @@ export const rateLimits = {
     limit: 120,
     windowSeconds: ONE_HOUR,
   },
+  // Relay credentials for a call (CALL-03): one per join, rejoin or retry.
+  callRelayUser: {
+    name: "call-relay-user",
+    limit: 60,
+    windowSeconds: ONE_HOUR,
+  },
   // AUTH-05. Asking for or undoing account deletion; each ask checks the
   // password, so keep guessing slow.
   accountDeletionUser: {
