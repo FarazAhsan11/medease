@@ -17,29 +17,29 @@ type AuthShellProps = {
 
 const visuals: Record<
   DashboardRole,
-  { image?: string; quote: string; author: string }
+  { image?: string; title: string; description: string }
 > = {
   patient: {
     image: "/images/auth-patient.png",
-    quote:
-      "Booking a specialist used to take days. With MedEase it took me five minutes.",
-    author: "Sarah W., patient",
+    title: "See a verified doctor from home",
+    description:
+      "Book a time that suits you, join by video and keep your prescriptions in one place.",
   },
   doctor: {
     image: "/images/auth-doctor.png",
-    quote:
-      "MedEase lets me focus on my patients while it handles scheduling and records.",
-    author: "Dr. Nida Ali, general practitioner",
+    title: "Your schedule, visits and prescriptions together",
+    description:
+      "Set your own hours, see patients by video and issue prescriptions online.",
   },
   lab: {
-    quote:
-      "Home collections, test queues, and report delivery finally live in one place.",
-    author: "CityCare Diagnostics",
+    title: "Bookings, home collections and reports in one place",
+    description:
+      "List your tests and prices, manage visits and send reports to patients.",
   },
   admin: {
-    quote:
-      "Every doctor is checked against the PMDC register before patients can book them.",
-    author: "MedEase verification team",
+    title: "Checked before patients can book",
+    description:
+      "Doctors and labs are listed only after the team approves them.",
   },
 };
 

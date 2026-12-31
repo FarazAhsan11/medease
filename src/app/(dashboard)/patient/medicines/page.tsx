@@ -1,22 +1,30 @@
+import { ShoppingBagIcon } from "lucide-react";
 import type { Metadata } from "next";
 
-import { PreviewNotice } from "@/components/shared/preview-notice";
+import { ComingSoon } from "@/components/shared/coming-soon";
 import { DashboardPageHeader } from "@/components/shared/dashboard-page-header";
-import { MedicineStore } from "@/features/medicines/components/medicine-store";
+import { patientRoutes } from "@/config/routes";
 
 export const metadata: Metadata = {
-  title: "Order medicines",
+  title: "Medicines",
 };
 
 export default function PatientMedicinesPage() {
   return (
     <>
-      <PreviewNotice feature="Ordering medicines" />
       <DashboardPageHeader
-        title="Order medicines"
-        description="Browse sample medicines."
+        title="Medicines"
+        description="Medicine ordering isn't available on MedEase yet."
       />
-      <MedicineStore />
+      <ComingSoon
+        icon={ShoppingBagIcon}
+        title="Medicine ordering is coming soon"
+        description="Until then, print your prescription and take it to any pharmacy."
+        action={{
+          label: "See my prescriptions",
+          href: patientRoutes.prescriptions,
+        }}
+      />
     </>
   );
 }

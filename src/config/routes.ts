@@ -103,6 +103,9 @@ const patientRoutesByPublicPath: Record<string, string> = {
 };
 
 export const publicRoutes = {
+  findDoctor: "/find-doctor",
+  medicines: "/medicines",
+  talkToAi: "/talk-to-ai",
   labTests: "/lab-tests",
   labTest: (testId: string) => `/lab-tests/${testId}`,
   // A lab's public page: branches, accreditations, tests and prices (LAB-14).

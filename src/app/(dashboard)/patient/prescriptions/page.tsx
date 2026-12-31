@@ -1,9 +1,6 @@
-import { ShoppingBagIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { DashboardPageHeader } from "@/components/shared/dashboard-page-header";
-import { buttonVariants } from "@/components/ui/button";
 import { patientRoutes } from "@/config/routes";
 import { PatientCertificates } from "@/features/certificates/components/patient-certificates";
 import { listPatientCertificates } from "@/features/certificates/data/certificates";
@@ -38,18 +35,6 @@ export default async function PatientPrescriptionsPage({
       <DashboardPageHeader
         title="Prescriptions"
         description="Medicines from your doctors, how to take them, and for how long, plus any medical certificates."
-        actions={
-          <Link
-            href={patientRoutes.medicines}
-            className={buttonVariants({
-              variant: "outline",
-              className: "h-9 gap-1.5 px-4",
-            })}
-          >
-            <ShoppingBagIcon aria-hidden />
-            Order medicines
-          </Link>
-        }
       />
       <PersonFilter
         people={people}

@@ -1,7 +1,7 @@
 import {
+  BadgeCheckIcon,
   HouseIcon,
   ShieldCheckIcon,
-  SparklesIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -13,21 +13,21 @@ export type Highlight = {
 
 export const highlights: Highlight[] = [
   {
-    icon: SparklesIcon,
-    title: "AI doctor recommendations",
+    icon: BadgeCheckIcon,
+    title: "Verified doctors",
     description:
-      "Our assistant matches you with the right specialist based on your symptoms and needs.",
+      "Our team checks each doctor's PMDC registration before patients can book them.",
   },
   {
     icon: HouseIcon,
     title: "Home sample collection",
     description:
-      "Skip the waiting room. A technician collects lab samples directly from your home.",
+      "Labs that offer it send a collector to your home, at a time you choose.",
   },
   {
     icon: ShieldCheckIcon,
-    title: "Secure consultations",
+    title: "Private consultations",
     description:
-      "Video calls are encrypted in transit and run directly between you and your doctor.",
+      "Video calls are encrypted between you and your doctor, and only the two of you can join.",
   },
 ];

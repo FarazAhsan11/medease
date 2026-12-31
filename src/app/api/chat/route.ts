@@ -28,7 +28,7 @@ import { readChatTurns } from "@/features/chat/schemas/chat-request";
 import { hasAcceptedAiNotice } from "@/features/consent/data/consents";
 import { findDoctorsBySpecialty } from "@/features/doctors/data/doctor-directory";
 import { checkRole } from "@/lib/auth/session";
-import { getAiGatewayKey, isAiGatewayConfigured } from "@/lib/env.server";
+import { getAiGatewayKey, isAssistantAvailable } from "@/lib/env.server";
 import { isRateLimited, rateLimits } from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
     logChat({ emergency: "check", kind: emergency, ms: Date.now() - started });
   }
 
-  if (!isAiGatewayConfigured()) {
+  if (!isAssistantAvailable()) {
     if (emergency) {
       return createUIMessageStreamResponse({ stream: emergencyReply() });
     }

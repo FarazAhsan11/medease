@@ -14,10 +14,9 @@ export function MissionSection() {
             Bridging the gap between patients and providers
           </h2>
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
-            We want to revolutionize healthcare by making every step simpler,
-            from understanding your symptoms to seeing the right doctor and
-            keeping track of your results. We believe in a future where care is
-            easy, accessible, and stress-free.
+            We want to make every step of healthcare simpler, from finding the
+            right doctor to keeping track of your results. We believe in a
+            future where care is easy, accessible, and stress-free.
           </p>
         </div>
         <ul className="grid gap-3">

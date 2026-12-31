@@ -8,8 +8,8 @@ export const termsOfUse: LegalDocument = {
   slug: "terms",
   title: "Terms of Use",
   summary: `The agreement between you and ${name}.`,
-  version: "1.1",
-  updated: "10 November 2026",
+  version: "1.2",
+  updated: "31 December 2026",
   sections: [
     {
       title: "These terms",
@@ -35,7 +35,8 @@ export const termsOfUse: LegalDocument = {
       body: [
         "You can find doctors, book and cancel appointments, have video consultations and receive prescriptions. You can also compare lab test prices and book a test at a verified lab, for a lab visit or home collection.",
         "A lab booking is between you and the lab. The lab carries out the test, is responsible for it and its report, and is paid in cash, at the lab or to its collector. Until the sample is taken, you can cancel a lab booking or move it to another time in the app, or call the lab.",
-        "Lab reports, medicine ordering, health records and the AI assistant are still being built. Pages about them are previews. Nothing shown there is an offer, a price you can rely on or medical advice.",
+        "Your account keeps your visits, prescriptions, lab reports and the documents you upload together as health records.",
+        "Medicine ordering is not available yet. The AI assistant opens to patients only once its safety tests are done, and the app says whether it is open. It gives general information, not a diagnosis or medical advice, and can be wrong. Do not rely on it instead of a doctor.",
       ],
     },
     {

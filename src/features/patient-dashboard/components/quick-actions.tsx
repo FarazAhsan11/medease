@@ -2,12 +2,13 @@ import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 
 import { IconTile } from "@/components/shared/icon-tile";
-import { quickActions } from "@/features/patient-dashboard/data/overview";
+import { getQuickActions } from "@/features/patient-dashboard/data/overview";
+import { isAssistantAvailable } from "@/lib/env.server";
 
 export function QuickActions() {
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {quickActions.map((action) => (
+      {getQuickActions(isAssistantAvailable()).map((action) => (
         <Link
           key={action.title}
           href={action.href}

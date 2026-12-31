@@ -160,5 +160,8 @@ export function getAiGatewayKey() {
   return process.env.AI_GATEWAY_API_KEY || null;
 }
 
-export const isAiGatewayConfigured = () =>
+// Off until AI_ASSISTANT_ENABLED is "true", which waits for the live safety
+// evaluation to pass (AI-05). A key alone doesn't open the assistant to patients.
+export const isAssistantAvailable = () =>
+  process.env.AI_ASSISTANT_ENABLED === "true" &&
   Boolean(getAiGatewayKey() || process.env.VERCEL);

@@ -15,7 +15,7 @@ export type QuickAction = {
   icon: LucideIcon;
 };
 
-export const quickActions: QuickAction[] = [
+export const getQuickActions = (assistantAvailable: boolean): QuickAction[] => [
   {
     title: "Book a doctor",
     description: "Find a specialist",
@@ -29,14 +29,14 @@ export const quickActions: QuickAction[] = [
     icon: FlaskConicalIcon,
   },
   {
-    title: "Order medicines",
-    description: "Delivered in 24h",
+    title: "Medicines",
+    description: "Ordering coming soon",
     href: patientRoutes.medicines,
     icon: ShoppingBagIcon,
   },
   {
     title: "Talk to AI",
-    description: "Check symptoms",
+    description: assistantAvailable ? "Check symptoms" : "Coming soon",
     href: patientRoutes.talkToAi,
     icon: BotIcon,
   },

@@ -12,12 +12,12 @@ export const faqs: Faq[] = [
   {
     question: "Can I book a lab test?",
     answer:
-      "Not yet. Lab booking is coming soon, and the lab pages show sample information until then.",
+      "Yes. Compare what verified labs charge, then book a visit to the lab, or a home collection where the lab offers it. You pay the lab in cash, and your report appears in your account.",
   },
   {
     question: "Is my medical data secure?",
     answer:
-      "Your data is encrypted in transit and at rest by our database provider, video calls are encrypted between you and your doctor, and only you and the doctors you see can read your clinical records. You can also add two-factor authentication to your account.",
+      "Your data is encrypted in transit and at rest by our database provider, video calls are encrypted between you and your doctor, and your clinical records are open only to you, the doctors you book and, for a test you book, the lab. You can also add two-factor authentication to your account.",
   },
   {
     question: "How do I pay for a consultation?",

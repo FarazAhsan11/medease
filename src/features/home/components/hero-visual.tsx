@@ -1,4 +1,4 @@
-import { CalendarCheckIcon, StarIcon } from "lucide-react";
+import { BadgeCheckIcon, VideoIcon } from "lucide-react";
 import Image from "next/image";
 
 import { IconTile } from "@/components/shared/icon-tile";
@@ -22,18 +22,22 @@ export function HeroVisual() {
       </div>
 
       <div className="absolute top-8 -left-4 flex items-center gap-3 rounded-xl border bg-card/95 p-3 shadow-lifted backdrop-blur sm:-left-8">
-        <IconTile icon={CalendarCheckIcon} size="sm" />
+        <IconTile icon={VideoIcon} size="sm" />
         <div className="pr-1">
-          <p className="text-xs text-muted-foreground">Next appointment</p>
-          <p className="text-sm font-semibold">Today, 11:30 AM</p>
+          <p className="text-sm font-semibold">Video visits</p>
+          <p className="text-xs text-muted-foreground">
+            From your phone or laptop
+          </p>
         </div>
       </div>
 
       <div className="absolute -right-2 bottom-10 flex items-center gap-3 rounded-xl border bg-card/95 p-3 shadow-lifted backdrop-blur sm:-right-6">
-        <IconTile icon={StarIcon} size="sm" tone="warning" />
+        <IconTile icon={BadgeCheckIcon} size="sm" />
         <div className="pr-1">
-          <p className="text-sm font-semibold">4.9 / 5</p>
-          <p className="text-xs text-muted-foreground">Patient rating</p>
+          <p className="text-sm font-semibold">Verified doctors</p>
+          <p className="text-xs text-muted-foreground">
+            PMDC registration checked
+          </p>
         </div>
       </div>
     </div>

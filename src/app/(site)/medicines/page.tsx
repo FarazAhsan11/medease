@@ -1,12 +1,13 @@
+import { ShoppingBagIcon } from "lucide-react";
 import type { Metadata } from "next";
 
 import { Container } from "@/components/layout/container";
-import { PreviewNotice } from "@/components/shared/preview-notice";
+import { ComingSoon } from "@/components/shared/coming-soon";
 import { PageHeader } from "@/components/shared/page-header";
-import { MedicineStore } from "@/features/medicines/components/medicine-store";
+import { publicRoutes } from "@/config/routes";
 
 export const metadata: Metadata = {
-  title: "Order Medicines",
+  title: "Medicines",
 };
 
 export default function MedicinesPage() {
@@ -15,11 +16,15 @@ export default function MedicinesPage() {
       <PageHeader
         eyebrow="Pharmacy"
         title="Medicines"
-        description="A look at what ordering medicines on MedEase will be like."
+        description="Medicine ordering isn't available on MedEase yet."
       />
-      <Container className="space-y-8 py-8">
-        <PreviewNotice feature="Ordering medicines" />
-        <MedicineStore guest />
+      <Container className="py-8">
+        <ComingSoon
+          icon={ShoppingBagIcon}
+          title="Medicine ordering is coming soon"
+          description="Until then, a doctor can prescribe during a visit, and you can take the printed prescription to any pharmacy."
+          action={{ label: "Find a doctor", href: publicRoutes.findDoctor }}
+        />
       </Container>
     </>
   );

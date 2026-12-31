@@ -1,10 +1,10 @@
 import {
+  BadgeCheckIcon,
   CalendarCheckIcon,
   ClockIcon,
   FileHeartIcon,
   FlaskConicalIcon,
   ShieldCheckIcon,
-  SparklesIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -16,9 +16,9 @@ export type AboutItem = {
 
 export const values: AboutItem[] = [
   {
-    icon: SparklesIcon,
-    title: "AI guidance",
-    description: "Symptom checks and specialist suggestions, any time.",
+    icon: BadgeCheckIcon,
+    title: "Verified doctors",
+    description: "PMDC registration checked before a doctor is listed.",
   },
   {
     icon: ClockIcon,
@@ -28,27 +28,28 @@ export const values: AboutItem[] = [
   {
     icon: ShieldCheckIcon,
     title: "Private by design",
-    description: "Your records are visible only to you and your doctors.",
+    description:
+      "Your records are open only to you and those who treat or test you.",
   },
 ];
 
 export const aboutFeatures: AboutItem[] = [
   {
     icon: CalendarCheckIcon,
-    title: "Instant appointments",
+    title: "Online booking",
     description:
-      "Book consultations with leading healthcare professionals in just a few clicks.",
+      "Pick a time from a verified doctor's own schedule and book it in a few clicks.",
   },
   {
     icon: FileHeartIcon,
     title: "Digital health records",
     description:
-      "Access your medical history anytime, anywhere, securely stored on our platform.",
+      "Your visits, prescriptions, lab reports and documents, together in your account.",
   },
   {
     icon: FlaskConicalIcon,
     title: "Lab test bookings",
     description:
-      "Conveniently book lab tests and receive results directly through your account.",
+      "Compare prices, book lab tests and receive reports in your account.",
   },
 ];

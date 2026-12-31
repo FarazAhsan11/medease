@@ -1,11 +1,13 @@
 import { SignInPrompt } from "@/components/shared/sign-in-prompt";
-import { patientRoutes } from "@/config/routes";
+import { patientRoutes, publicRoutes } from "@/config/routes";
 import { ChatEmptyState } from "@/features/chat/components/chat-empty-state";
 import { ChatHeader } from "@/features/chat/components/chat-header";
 import { hasAcceptedAiNotice } from "@/features/consent/data/consents";
+import { isAssistantAvailable } from "@/lib/env.server";
 import { cn } from "@/lib/utils";
 
 import { AiNoticeCard } from "./ai-notice-card";
+import { ChatComingSoon } from "./chat-coming-soon";
 import { ChatConversation } from "./chat-conversation";
 
 type ChatPanelProps = {
@@ -15,6 +17,11 @@ type ChatPanelProps = {
 };
 
 export async function ChatPanel({ locked = false, className }: ChatPanelProps) {
+  if (!isAssistantAvailable()) {
+    const { findDoctor } = locked ? publicRoutes : patientRoutes;
+    return <ChatComingSoon findDoctorHref={findDoctor} />;
+  }
+
   return (
     <div
       className={cn(

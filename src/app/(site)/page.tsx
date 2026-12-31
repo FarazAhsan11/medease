@@ -4,20 +4,23 @@ import { Hero } from "@/features/home/components/hero";
 import { SearchSection } from "@/features/home/components/search-section";
 import { ServicesSection } from "@/features/home/components/services-section";
 import { WhyChooseUs } from "@/features/home/components/why-choose-us";
+import { isAssistantAvailable } from "@/lib/env.server";
 
 export default function HomePage() {
+  const assistantAvailable = isAssistantAvailable();
+
   return (
     <>
-      <Hero />
+      <Hero assistantAvailable={assistantAvailable} />
       <SearchSection />
-      <ServicesSection />
+      <ServicesSection assistantAvailable={assistantAvailable} />
       <WhyChooseUs />
       <FaqSection />
       <CtaBanner
-        title="Feeling unwell? Get guidance in minutes"
-        description="Chat with our AI assistant to understand your symptoms, then book the right specialist in a few clicks."
-        primary={{ label: "Talk to AI", href: "/talk-to-ai" }}
-        secondary={{ label: "Browse doctors", href: "/find-doctor" }}
+        title="Ready to see a doctor?"
+        description="Find a verified specialist, pick a time that suits you and join by video."
+        primary={{ label: "Find a doctor", href: "/find-doctor" }}
+        secondary={{ label: "Create a free account", href: "/register" }}
       />
     </>
   );

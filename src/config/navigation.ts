@@ -65,7 +65,7 @@ export const footerNav: { title: string; links: NavItem[] }[] = [
     links: [
       { title: "Find a doctor", href: "/find-doctor" },
       { title: "Book a lab test", href: "/lab-tests" },
-      { title: "Order medicines", href: "/medicines" },
+      { title: "Medicines", href: "/medicines" },
       { title: "Talk to AI", href: "/talk-to-ai" },
     ],
   },

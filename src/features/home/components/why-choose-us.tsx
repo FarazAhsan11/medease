@@ -14,7 +14,7 @@ export function WhyChooseUs() {
           <SectionHeading
             eyebrow="Why MedEase"
             title="Care that fits around your life"
-            description="We combine smart technology with trusted doctors so you get the right care, faster, without the usual hassle."
+            description="See a verified doctor from home, book lab tests and keep your prescriptions together."
           />
           <Link
             href="/about"
