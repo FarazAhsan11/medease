@@ -13,6 +13,7 @@ Requirements, plan and progress: `docs/srs.md`. When work builds or fixes a requ
 - `npm run lint` and `npm run typecheck` must pass before committing
 - `npm run test:sql` applies every migration to a throwaway in-memory Postgres and tests each database rule; no Docker, network or Supabase project needed. Add tests here for every new function: it fails on any `raise exception` without a test
 - `npm run test:errors` checks that error reports carry no patient data
+- `npm run test:access` checks that every use of the secret key, unlimited Server Action, route handler, address search and log line follows `docs/access-rules.md`. A new one fails until it's listed in `scripts/test-access.mjs` with its reason
 - `npm run test:db` tests what needs real Supabase services (Auth, two-factor, Storage) on the project in `.env.local`, with temporary accounts
 - The Supabase and Vercel CLIs are logged in and linked: apply and check migrations yourself (`npx supabase db query --remote=qugkunfzyolslpcftiqe --yes --file <migration>`, then a read-only query to confirm), and use `npx vercel ls` / `npx vercel logs` for deployments. If access fails or a step needs the user (a login, a dashboard setting, a secret), say exactly what to run or click, and ask.
 
@@ -42,6 +43,7 @@ Requirements, plan and progress: `docs/srs.md`. When work builds or fixes a requ
 
 - Env vars are documented in `.env.example`; real values go in `.env.local` (gitignored). Read them only through `src/lib/env.ts` (public) and `src/lib/env.server.ts` (secrets).
 - Use `@/lib/supabase/server` in Server Components and Actions, `@/lib/supabase/client` in Client Components. `@/lib/supabase/admin` bypasses RLS: server-only, and only after an explicit permission check.
+- New tables and views start closed: each needs its own `grant select`, and nobody gets a write grant (`docs/access-rules.md`).
 - `src/proxy.ts` refreshes the auth session. Protect data with RLS policies, not just UI checks.
 - A user's role (`patient` | `doctor` | `lab` | `admin`) lives in Supabase `app_metadata.role`, which only the secret key can write. Never trust `user_metadata` for roles.
 - Call `requireRole()` from `@/lib/auth/session` in every dashboard layout and before any data access; the proxy redirect is only optimistic. It also enforces two-factor: doctors, labs and admins always, patients once they've paired an app. The database applies the same rule to clinical data (`private.second_factor_ok`, a restrictive policy plus a write trigger on each table), so add both to any new clinical table. `/two-factor` serves every role.
@@ -79,7 +81,7 @@ Requirements, plan and progress: `docs/srs.md`. When work builds or fixes a requ
 - Base UI uses the `render` prop, not `asChild`. Style links as buttons with `buttonVariants()`.
 - Use the theme tokens in `globals.css` (`bg-primary`, `bg-card`, `text-muted-foreground`, `bg-success-soft`), never hex colors. Add a token when a new color is needed.
 - Keep the type scale restrained: page titles `text-2xl`/`text-3xl font-semibold`, card titles `text-sm`/`text-base font-semibold`, body `text-sm`. Support mobile.
-- Patient data is sensitive: never log it, put it in URLs, or store it client-side. Enforce auth on the server.
+- Patient data is sensitive: never log it, put it in URLs, or store it client-side. Enforce auth on the server. Log an error as its code or `errorText(error)` (`src/lib/error-text.ts`), never `error.message`; search people through a Server Action, never `?q=`.
 - Phone numbers are stored in E.164 (`+923001234567`), checked by the database. Phone fields use `PhoneInput` (country picker); parse with `phoneSchema` / `optionalPhoneSchema` and show numbers with `formatPhone` (`src/lib/phone.ts`, server only). Design: `docs/phone-numbers.md`.
 - Emails go to the account's current address, read by the database function as it answers (`private.account_email`, FIX-11). Addresses copied onto records, such as `appointments.patient_email`, are history: never send to them.
 - Every email has a `kind`: `account` when the person needs it to get into or manage their account, `update` for the rest. `sendMail` checks the do-not-send list and answers false when it sent nothing (NTF-04). Design: `docs/email-delivery.md`.

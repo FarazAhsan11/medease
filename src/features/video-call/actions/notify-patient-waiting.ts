@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { errorText } from "@/lib/error-text";
 import { isRateLimited, rateLimits } from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -25,7 +26,7 @@ export async function notifyPatientWaiting(appointmentId: string) {
   });
   if (error) {
     if (error.message !== "call_not_open") {
-      console.error("Waiting notice failed:", error.code, error.message);
+      console.error("Waiting notice failed:", error.code, errorText(error));
     }
     return false;
   }

@@ -9,8 +9,14 @@ import {
   type AppointmentRow,
 } from "@/features/appointments/lib/appointments";
 import { cancelAppointmentSchema } from "@/features/appointments/schemas/appointment";
+import { getSessionUser } from "@/lib/auth/session";
 import { withFormErrors } from "@/lib/form-action.server";
-import { validationError, type FormState } from "@/lib/form-state";
+import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
 // Patients and doctors both cancel through here; the database checks the
@@ -21,6 +27,17 @@ export const cancelAppointment = withFormErrors(
       Object.fromEntries(formData),
     );
     if (!parsed.success) return validationError(parsed.error);
+
+    const user = await getSessionUser();
+    if (!user) {
+      return formError(
+        "Your session has expired. Please log in again.",
+        "session_expired",
+      );
+    }
+    if (await isRateLimited(rateLimits.bookingCancelUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+    }
 
     const supabase = await createClient();
     const { data, error } = await supabase.rpc("cancel_appointment", {

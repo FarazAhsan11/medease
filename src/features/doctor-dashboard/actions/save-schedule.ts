@@ -4,8 +4,14 @@ import { refresh } from "next/cache";
 
 import { appointmentErrorState } from "@/features/appointments/lib/appointment-errors";
 import { scheduleSchema } from "@/features/doctor-dashboard/schemas/schedule";
+import { getSessionUser } from "@/lib/auth/session";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 import { parseRangesField } from "@/lib/weekly-hours";
 
@@ -24,6 +30,17 @@ export const saveSchedule = withFormErrors(
       return rangeError
         ? formError(rangeError.message, "invalid_schedule")
         : validationError(parsed.error);
+    }
+
+    const user = await getSessionUser();
+    if (!user) {
+      return formError(
+        "Your session has expired. Please log in again.",
+        "session_expired",
+      );
+    }
+    if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     // The database function replaces the week in one transaction and checks

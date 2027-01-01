@@ -15,6 +15,11 @@ import { setFlash } from "@/lib/flash.server";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
 import { markEmailWorking } from "@/lib/email-status.server";
+import {
+  isIpRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,6 +28,10 @@ export const resetPassword = withFormErrors(
   async (_previousState: FormState, formData: FormData) => {
     const parsed = resetPasswordSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return validationError(parsed.error);
+
+    if (await isIpRateLimited(rateLimits.emailLinkIp)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+    }
 
     const { token, password } = parsed.data;
     const userId = await consumeAuthToken(token, "password_reset");

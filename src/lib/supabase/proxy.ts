@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { DashboardRole } from "@/config/dashboards";
 import { getRoleFromAppMetadata } from "@/lib/auth/roles";
 import { getPublicEnv } from "@/lib/env";
+import { errorText } from "@/lib/error-text";
 
 type SessionResult = {
   response: NextResponse;
@@ -54,10 +55,7 @@ export async function updateSession(
   } catch (error) {
     // If Supabase is unreachable, treat the request as signed out rather than
     // failing every page; layouts still enforce access with requireRole().
-    console.error(
-      "Session refresh failed:",
-      error instanceof Error ? error.message : error,
-    );
+    console.error("Session refresh failed:", errorText(error));
     return { response, role: null };
   }
 }

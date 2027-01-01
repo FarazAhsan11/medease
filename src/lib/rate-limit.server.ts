@@ -38,7 +38,8 @@ export const rateLimits = {
   // Each call hands out signed upload links for one batch of files; counted
   // per account, which is always signed in.
   uploadUser: { name: "upload-user", limit: 20, windowSeconds: ONE_HOUR },
-  // A lab sending its verification details, with or without a new file.
+  // A lab sending its verification details, with or without a new file, or a
+  // doctor sending documents or a signature.
   verificationUser: {
     name: "verification-user",
     limit: 20,
@@ -169,6 +170,61 @@ export const rateLimits = {
   // address.
   errorReportIp: {
     name: "error-report-ip",
+    limit: 120,
+    windowSeconds: ONE_HOUR,
+  },
+  // A patient booking visits (APT-01): each one emails them and the doctor.
+  bookingUser: { name: "booking-user", limit: 20, windowSeconds: ONE_HOUR },
+  // Cancelling visits (APT-02), which emails both sides. Sized for a doctor
+  // clearing a full day.
+  bookingCancelUser: {
+    name: "booking-cancel-user",
+    limit: 60,
+    windowSeconds: ONE_HOUR,
+  },
+  // A doctor issuing, editing or cancelling prescriptions (RX-01); each one
+  // emails the patient.
+  prescriptionUser: {
+    name: "prescription-user",
+    limit: 120,
+    windowSeconds: ONE_HOUR,
+  },
+  // Anyone changing their own settings: profile, family, hours, time off,
+  // reminders, email choices, consents, two-factor.
+  settingsUser: { name: "settings-user", limit: 60, windowSeconds: ONE_HOUR },
+  // A patient filing or deleting documents. Each upload link allows one save.
+  documentUser: { name: "document-user", limit: 60, windowSeconds: ONE_HOUR },
+  // Changing a password asks for the current one, so keep guessing slow.
+  passwordChangeUser: {
+    name: "password-change-user",
+    limit: 10,
+    windowSeconds: FIFTEEN_MINUTES,
+  },
+  // Opening a link from our emails: confirm an address, reset a password,
+  // accept a lab invitation. The token can't be guessed; this stops a flood.
+  emailLinkIp: { name: "email-link-ip", limit: 60, windowSeconds: ONE_HOUR },
+  // An admin deciding on doctors, signatures, labs and accreditations; most
+  // decisions send an email.
+  reviewAdminUser: {
+    name: "review-admin-user",
+    limit: 120,
+    windowSeconds: ONE_HOUR,
+  },
+  // Opening the bell, or a notification in it.
+  notificationReadUser: {
+    name: "notification-read-user",
+    limit: 600,
+    windowSeconds: ONE_HOUR,
+  },
+  // A doctor searching their own patients; each page of results is one.
+  patientSearchUser: {
+    name: "patient-search-user",
+    limit: 300,
+    windowSeconds: ONE_HOUR,
+  },
+  // A call starting or ending, once per join.
+  callEventUser: {
+    name: "call-event-user",
     limit: 120,
     windowSeconds: ONE_HOUR,
   },

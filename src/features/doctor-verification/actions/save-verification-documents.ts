@@ -11,6 +11,11 @@ import { getSessionUser } from "@/lib/auth/session";
 import { databaseErrorState } from "@/lib/database-errors";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,6 +42,13 @@ export const saveVerificationDocuments = withFormErrors<FormState, unknown>(
         "Only doctors can upload verification documents.",
         "not_doctor",
       );
+    }
+
+    // The file isn't deleted here: the path comes from the browser and could
+    // name one already reviewed. A new upload can't get this far, because its
+    // link counts against a limit of the same size.
+    if (await isRateLimited(rateLimits.verificationUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     const verification = await getDoctorVerification(user.id);

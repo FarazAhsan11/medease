@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { accountDeletedEmail } from "@/features/account-deletion/emails/account-deletion-emails";
 import { isCronAuthorized } from "@/lib/cron-auth.server";
+import { errorText } from "@/lib/error-text";
 import { sendMail } from "@/lib/mailer.server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -99,10 +100,7 @@ export async function GET(request: Request) {
   );
   for (const result of results) {
     if (result.status === "rejected") {
-      console.error(
-        "An account deletion failed:",
-        result.reason instanceof Error ? result.reason.message : "unknown",
-      );
+      console.error("An account deletion failed:", errorText(result.reason));
     }
   }
   const deleted = results.filter((r) => r.status === "fulfilled").length;

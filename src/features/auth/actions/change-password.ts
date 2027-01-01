@@ -7,6 +7,11 @@ import { changePasswordSchema } from "@/features/auth/schemas/password";
 import { getSessionUser } from "@/lib/auth/session";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { recordSecurityEvent } from "@/lib/security-events.server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,6 +26,10 @@ export const changePassword = withFormErrors(
         "Your session has expired. Please log in again.",
         "session_expired",
       );
+    }
+
+    if (await isRateLimited(rateLimits.passwordChangeUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     // Confirm it's really them before changing the password.

@@ -8,6 +8,11 @@ import { requireRole } from "@/lib/auth/session";
 import { databaseErrorState } from "@/lib/database-errors";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
 // Only someone with no visits or records can be removed; the function checks.
@@ -20,7 +25,11 @@ export const deleteFamilyMember = withFormErrors(
       return formError(familyErrorMessages.family_member_not_found);
     }
 
-    await requireRole("patient");
+    const user = await requireRole("patient");
+    if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+    }
+
     const supabase = await createClient();
     const { error } = await supabase.rpc("delete_family_member", {
       p_id: parsed.data.id,

@@ -36,6 +36,8 @@ jobs:
         run: npm run test:sql
       - name: Error reports carry no patient data
         run: npm run test:errors
+      - name: Secret key, rate limits, logs and addresses
+        run: npm run test:access
       # Placeholders, never real keys: the build makes no database calls.
       - name: Build
         run: npm run build

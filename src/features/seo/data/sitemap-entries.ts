@@ -5,6 +5,7 @@ import type { MetadataRoute } from "next";
 import { indexablePaths } from "@/config/indexing";
 import { legalRoutes, publicRoutes } from "@/config/routes";
 import { legalDocuments } from "@/features/legal/data/legal-documents";
+import { errorText } from "@/lib/error-text";
 import { createPublicClient } from "@/lib/supabase/public";
 
 type Sitemap = MetadataRoute.Sitemap;
@@ -72,10 +73,7 @@ export async function getSitemapEntries(siteUrl: string): Promise<Sitemap> {
       })),
     ];
   } catch (error) {
-    console.error(
-      "sitemap: listing labs and tests failed",
-      error instanceof Error ? error.message : error,
-    );
+    console.error("sitemap: listing labs and tests failed", errorText(error));
     return entries;
   }
 }

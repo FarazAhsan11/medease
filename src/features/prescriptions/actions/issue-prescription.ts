@@ -16,6 +16,11 @@ import {
   nestedValidationError,
   type FormState,
 } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
 // New prescriptions and edits (which replace the active version). The
@@ -31,6 +36,10 @@ export const issuePrescription = withFormErrors(
     const user = await getSessionUser();
     if (user?.role !== "doctor") {
       return formError("Only doctors can write prescriptions.", "not_doctor");
+    }
+
+    if (await isRateLimited(rateLimits.prescriptionUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     const { appointmentId, replacesId, diagnosis, advice, items } = parsed.data;

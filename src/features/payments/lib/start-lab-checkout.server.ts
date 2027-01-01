@@ -2,6 +2,7 @@ import "server-only";
 
 import { patientRoutes } from "@/config/routes";
 import { getPaymentProvider } from "@/features/payments/lib/payment-provider.server";
+import { errorText } from "@/lib/error-text";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -51,15 +52,12 @@ export async function startLabCheckout(
       },
     );
     if (attachError) {
-      console.error("Storing a checkout failed:", attachError.message);
+      console.error("Storing a checkout failed:", errorText(attachError));
       return { error: "checkout_failed" };
     }
     return { url: checkout.url };
   } catch (cause) {
-    console.error(
-      "Opening a checkout failed:",
-      cause instanceof Error ? cause.message : "unknown",
-    );
+    console.error("Opening a checkout failed:", errorText(cause));
     return { error: "checkout_failed" };
   }
 }

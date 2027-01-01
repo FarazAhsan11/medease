@@ -50,8 +50,8 @@ const fail = (code: ChatErrorCode, status: number) =>
   NextResponse.json({ error: code }, { status });
 
 // AI-05: metadata only. Never the messages, the reply or the tools' inputs.
-function logChat(details: Record<string, unknown>) {
-  console.info(JSON.stringify({ event: "ai_chat", ...details }));
+function logChat(fields: Record<string, unknown>) {
+  console.info(JSON.stringify({ event: "ai_chat", ...fields }));
 }
 
 // AI-01 to AI-04. Patients only, after the AI notice. The conversation isn't

@@ -2,6 +2,7 @@ import { after, NextResponse, type NextRequest } from "next/server";
 
 import { getPaymentProvider } from "@/features/payments/lib/payment-provider.server";
 import { sendDueRefunds } from "@/features/payments/lib/process-payments.server";
+import { errorText } from "@/lib/error-text";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Far above any provider's event, and small enough to read safely.
@@ -59,7 +60,7 @@ export async function POST(
 
   if (error) {
     if (finalRefusals.has(error.message)) {
-      console.error("Payment event refused:", error.message);
+      console.error("Payment event refused:", errorText(error));
       return NextResponse.json({ result: "refused" });
     }
     console.error("Recording a payment event failed:", error.code);

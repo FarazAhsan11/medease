@@ -7,6 +7,11 @@ import { getSessionUser } from "@/lib/auth/session";
 import { databaseErrorState } from "@/lib/database-errors";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
 const profileErrors = {
@@ -24,6 +29,10 @@ export const savePatientProfile = withFormErrors(
     const user = await getSessionUser();
     if (user?.role !== "patient") {
       return formError(profileErrors.not_patient, "not_patient");
+    }
+
+    if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     const profile = parsed.data;

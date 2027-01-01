@@ -14,6 +14,11 @@ import { getSessionUser } from "@/lib/auth/session";
 import { setFlash } from "@/lib/flash.server";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
 // The database function re-checks everything (role, slot, double booking);
@@ -31,6 +36,10 @@ export const bookAppointment = withFormErrors(
         "Please log in with a patient account to book.",
         "not_patient",
       );
+    }
+
+    if (await isRateLimited(rateLimits.bookingUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     const supabase = await createClient();

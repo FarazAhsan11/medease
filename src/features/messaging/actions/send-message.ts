@@ -10,6 +10,7 @@ import {
 } from "@/features/messaging/schemas/messaging";
 import { getSessionUser } from "@/lib/auth/session";
 import { databaseErrorState } from "@/lib/database-errors";
+import { errorText } from "@/lib/error-text";
 import { formError, type FormState } from "@/lib/form-state";
 import {
   RATE_LIMITED_MESSAGE,
@@ -69,10 +70,7 @@ export async function sendMessage(
     };
   } catch (error) {
     // Log the message only; never what was written.
-    console.error(
-      "Sending a message failed:",
-      error instanceof Error ? error.message : error,
-    );
+    console.error("Sending a message failed:", errorText(error));
     return formError(getUnexpectedErrorMessage(error), "unexpected_error");
   }
 }

@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_rethrow } from "next/navigation";
 
+import { errorText } from "@/lib/error-text";
 import { getUnexpectedErrorMessage, isNetworkError } from "@/lib/errors";
 import type { FormState } from "@/lib/form-state";
 
@@ -17,10 +18,7 @@ export function withFormErrors<State extends FormState, Input = FormData>(
     } catch (error) {
       unstable_rethrow(error);
       // Log the message only; never the submitted form data.
-      console.error(
-        "Form action failed:",
-        error instanceof Error ? error.message : error,
-      );
+      console.error("Form action failed:", errorText(error));
 
       return {
         ...state,

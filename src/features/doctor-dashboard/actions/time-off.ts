@@ -4,9 +4,15 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { timeOffSchema } from "@/features/doctor-dashboard/schemas/time-off";
+import { getSessionUser } from "@/lib/auth/session";
 import { databaseErrorState } from "@/lib/database-errors";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
 const timeOffErrors = {
@@ -20,6 +26,17 @@ export const addTimeOff = withFormErrors(
   async (_previousState: FormState, formData: FormData) => {
     const parsed = timeOffSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return validationError(parsed.error);
+
+    const user = await getSessionUser();
+    if (!user) {
+      return formError(
+        "Your session has expired. Please log in again.",
+        "session_expired",
+      );
+    }
+    if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+    }
 
     const supabase = await createClient();
     const { error } = await supabase.rpc("add_doctor_time_off", {
@@ -39,6 +56,17 @@ export const removeTimeOff = withFormErrors(
     const parsed = z.uuid().safeParse(formData.get("id"));
     if (!parsed.success) {
       return formError(timeOffErrors.time_off_not_found, "time_off_not_found");
+    }
+
+    const user = await getSessionUser();
+    if (!user) {
+      return formError(
+        "Your session has expired. Please log in again.",
+        "session_expired",
+      );
+    }
+    if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     const supabase = await createClient();

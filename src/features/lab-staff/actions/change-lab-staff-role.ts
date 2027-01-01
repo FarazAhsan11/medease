@@ -7,6 +7,7 @@ import { labRoleLabels } from "@/features/lab-staff/lib/lab-permissions";
 import { labStaffErrorMessages } from "@/features/lab-staff/lib/lab-staff";
 import { changeLabStaffRoleSchema } from "@/features/lab-staff/schemas/lab-staff";
 import { databaseErrorState } from "@/lib/database-errors";
+import { errorText } from "@/lib/error-text";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
 import {
@@ -53,7 +54,7 @@ export const changeLabStaffRole = withFormErrors(
       });
     if (metadataError) {
       // Only their links lag; what they can do already changed.
-      console.error("Lab staff role metadata:", metadataError.message);
+      console.error("Lab staff role metadata:", errorText(metadataError));
     }
 
     refresh();

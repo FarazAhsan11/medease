@@ -5,6 +5,7 @@ import {
   sendDueRefunds,
 } from "@/features/payments/lib/process-payments.server";
 import { isCronAuthorized } from "@/lib/cron-auth.server";
+import { errorText } from "@/lib/error-text";
 
 // Called every 5 minutes by the Supabase cron job `payments`: sends refunds
 // that are due and asks the provider about payments whose webhook may have
@@ -25,10 +26,7 @@ export async function GET(request: Request) {
       { status: refunds.sent < refunds.claimed ? 502 : 200 },
     );
   } catch (cause) {
-    console.error(
-      "The payments run failed:",
-      cause instanceof Error ? cause.message : "unknown",
-    );
+    console.error("The payments run failed:", errorText(cause));
     return NextResponse.json({ error: "run_failed" }, { status: 500 });
   }
 }

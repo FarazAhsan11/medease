@@ -9,6 +9,11 @@ import { requireRole } from "@/lib/auth/session";
 import { databaseErrorState } from "@/lib/database-errors";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -19,7 +24,11 @@ export const deletePatientDocument = withFormErrors(
     const parsed = deleteDocumentSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return formError("That document no longer exists.");
 
-    await requireRole("patient");
+    const user = await requireRole("patient");
+    if (await isRateLimited(rateLimits.documentUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+    }
+
     const supabase = await createClient();
     const { data: path, error } = await supabase.rpc(
       "delete_patient_document",

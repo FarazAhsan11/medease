@@ -2,6 +2,7 @@ import "server-only";
 
 import { checkBotId } from "botid/server";
 
+import { errorText } from "@/lib/error-text";
 import { formError } from "@/lib/form-state";
 
 const CHECK_TIMEOUT_MS = 3000;
@@ -32,10 +33,7 @@ async function isBotRequest() {
     // A search engine's crawler has no reason to send a form either.
     return isBot === true;
   } catch (error) {
-    console.error(
-      "Bot check failed:",
-      error instanceof Error ? error.message : error,
-    );
+    console.error("Bot check failed:", errorText(error));
     return false;
   } finally {
     clearTimeout(timer);

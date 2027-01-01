@@ -8,6 +8,7 @@ import {
   type IceServer,
 } from "@/features/video-call/lib/ice-servers";
 import { createTurnCredentials } from "@/features/video-call/lib/turn-credentials.server";
+import { errorText } from "@/lib/error-text";
 import { isRateLimited, rateLimits } from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,7 +38,7 @@ export async function getCallIceServers(
   ]);
   const error = access.error ?? visit.error;
   if (error) {
-    console.error("Call relay check failed:", error.code, error.message);
+    console.error("Call relay check failed:", error.code, errorText(error));
     return STUN_ONLY;
   }
   if (access.data !== true || !visit.data) return STUN_ONLY;

@@ -36,6 +36,9 @@ export const startTwoFactorSetup = withFormErrors<TwoFactorSetupState>(
   async () => {
     const user = await getSessionUser();
     if (!user) return formError(SESSION_EXPIRED, "session_expired");
+    if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+    }
 
     const supabase = await createClient();
     const { data: factors, error: listError } =
@@ -128,6 +131,9 @@ export const regenerateRecoveryCodes = withFormErrors<
       "aal2_required",
     );
   }
+  if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+    return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+  }
 
   return {
     status: "success",
@@ -209,6 +215,9 @@ export const disableTwoFactor = withFormErrors<FormState, FormData>(
         "Please pass your two-factor check first.",
         "aal2_required",
       );
+    }
+    if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     const supabase = await createClient();

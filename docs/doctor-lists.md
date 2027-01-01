@@ -46,7 +46,7 @@ desc)` for the patients list and the per-person chart.
 
 ## Left open
 
-- The search still sends `?q=` in the URL (PRV-01).
+- The search is a Server Action, so what a doctor types never reaches the address (PRV-01, `docs/access-rules.md`).
 - The patient chart still reads up to 500 visits with one patient.
 - The availability page reads upcoming bookings up to the booking horizon
   (at most 60 days).

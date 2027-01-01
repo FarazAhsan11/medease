@@ -7,6 +7,7 @@ import { requireLabMember } from "@/features/lab-staff/lib/lab-member.server";
 import { labStaffErrorMessages } from "@/features/lab-staff/lib/lab-staff";
 import { labStaffMemberSchema } from "@/features/lab-staff/schemas/lab-staff";
 import { databaseErrorState } from "@/lib/database-errors";
+import { errorText } from "@/lib/error-text";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, type FormState } from "@/lib/form-state";
 import {
@@ -59,7 +60,10 @@ export const removeLabStaff = withFormErrors(
         });
     if (accountError) {
       // Access has already ended; the session lapses within the hour.
-      console.error("Lab staff account after removal:", accountError.message);
+      console.error(
+        "Lab staff account after removal:",
+        errorText(accountError),
+      );
     }
 
     refresh();

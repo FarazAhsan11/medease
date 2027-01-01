@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getPaymentProvider } from "@/features/payments/lib/payment-provider.server";
+import { errorText } from "@/lib/error-text";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type ClaimedRefund = {
@@ -64,10 +65,7 @@ export async function sendDueRefunds() {
 
   for (const result of results) {
     if (result.status === "rejected") {
-      console.error(
-        "Sending a refund failed:",
-        result.reason instanceof Error ? result.reason.message : "unknown",
-      );
+      console.error("Sending a refund failed:", errorText(result.reason));
     }
   }
 
@@ -107,7 +105,7 @@ export async function reconcilePayments() {
       p_refund_id: null,
     });
     if (eventError) {
-      console.error("Reconciling a payment failed:", eventError.message);
+      console.error("Reconciling a payment failed:", errorText(eventError));
     } else {
       recovered++;
     }

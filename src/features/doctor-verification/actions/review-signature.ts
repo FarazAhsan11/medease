@@ -11,6 +11,11 @@ import { databaseErrorState } from "@/lib/database-errors";
 import { setFlash } from "@/lib/flash.server";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -40,6 +45,10 @@ export const reviewSignature = withFormErrors(
     const user = await getSessionUser();
     if (user?.role !== "admin") {
       return formError("Only admins can check signatures.", "not_admin");
+    }
+
+    if (await isRateLimited(rateLimits.reviewAdminUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     const { doctorId, submittedAt, decision, note } = parsed.data;

@@ -2,6 +2,7 @@ import "server-only";
 
 import { getAppointment } from "@/features/appointments/data/appointments";
 import type { RunningLate } from "@/features/video-call/lib/running-late";
+import { errorText } from "@/lib/error-text";
 import { createClient } from "@/lib/supabase/server";
 
 // The appointment behind a call page. Row level security returns it only to
@@ -23,7 +24,7 @@ export async function getRunningLate(
     .eq("id", appointmentId)
     .maybeSingle();
   if (error) {
-    console.error("Running late read failed:", error.code, error.message);
+    console.error("Running late read failed:", error.code, errorText(error));
     return null;
   }
   if (!data?.running_late_minutes || !data.running_late_at) return null;

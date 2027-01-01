@@ -4,8 +4,14 @@ import { refresh } from "next/cache";
 
 import { doctorProfileSchema } from "@/features/doctor-dashboard/schemas/profile";
 import { getSessionUser } from "@/lib/auth/session";
+import { errorText } from "@/lib/error-text";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
 // Row level security limits this to the doctor's own row, and column grants
@@ -18,6 +24,10 @@ export const updateDoctorProfile = withFormErrors(
     const user = await getSessionUser();
     if (user?.role !== "doctor") {
       return formError("Only doctors can edit a doctor profile.", "not_doctor");
+    }
+
+    if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     const profile = parsed.data;
@@ -39,7 +49,7 @@ export const updateDoctorProfile = withFormErrors(
       .eq("id", user.id);
 
     if (error) {
-      console.error("Profile update failed:", error.code, error.message);
+      console.error("Profile update failed:", error.code, errorText(error));
       return formError("We couldn't save your profile. Please try again.");
     }
 

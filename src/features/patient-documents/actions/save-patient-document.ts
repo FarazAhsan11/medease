@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { documentErrorMessages } from "@/features/patient-documents/lib/patient-documents";
 import {
   removeStoredDocument,
+  discardIncomingUpload,
   storeIncomingUpload,
 } from "@/features/patient-documents/lib/patient-documents.server";
 import { uploadedDocumentSchema } from "@/features/patient-documents/schemas/patient-document";
@@ -12,6 +13,11 @@ import { requireRole } from "@/lib/auth/session";
 import { databaseErrorState } from "@/lib/database-errors";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,6 +30,11 @@ export const savePatientDocument = withFormErrors<FormState, unknown>(
 
     const user = await requireRole("patient");
     const admin = createAdminClient();
+    if (await isRateLimited(rateLimits.documentUser, user.id)) {
+      await discardIncomingUpload(admin, user.id, parsed.data.path);
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+    }
+
     const storedPath = await storeIncomingUpload(
       admin,
       user.id,

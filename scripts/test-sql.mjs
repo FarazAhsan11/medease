@@ -10196,19 +10196,84 @@ async function testSchemaRules() {
     leaked.join(", "),
   );
 
+  // Views count as well: a simple one passes a write to the table behind it,
+  // and as its owner, so row level security never sees it.
   const { rows: writable } = await db.query(`
-    select c.relname as name
-    from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relkind = 'r'
-      and (has_table_privilege('anon', c.oid, 'insert')
-        or has_table_privilege('anon', c.oid, 'update')
-        or has_table_privilege('anon', c.oid, 'delete'))
+    select r.role, c.relname as name
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    cross join (values ('anon'), ('authenticated')) r (role)
+    where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm')
+      and (has_table_privilege(r.role, c.oid, 'delete')
+        or has_table_privilege(r.role, c.oid, 'truncate')
+        or has_any_column_privilege(r.role, c.oid, 'insert')
+        or has_any_column_privilege(r.role, c.oid, 'update'))
+  `);
+  const writes = writable.map(({ role, name }) => `${role} ${name}`);
+  check(
+    "the only direct write is a doctor's own profile",
+    writes.join(", ") === "authenticated doctor_profiles",
+    writes.join(", "),
+  );
+  const { rows: columns } = await db.query(`
+    select a.attname as name
+    from pg_attribute a
+    where a.attrelid = 'public.doctor_profiles'::regclass
+      and a.attnum > 0 and not a.attisdropped
+      and has_column_privilege('authenticated', a.attrelid, a.attnum, 'update')
+    order by a.attname
   `);
   check(
-    "guests can write to nothing",
-    writable.length === 0,
-    writable.map((table) => table.name).join(", "),
+    "and only its unverified fields",
+    columns.map(({ name }) => name).join(" ") ===
+      "age bio city clinic_address experience_years first_name gender last_name phone specialization",
+    columns.map(({ name }) => name).join(" "),
   );
+
+  const doctor = await createDoctor();
+  const lab = await createLab({ status: "approved" });
+  const signedIn = await createPatient();
+  for (const [who, caller] of [
+    ["a guest", null],
+    ["a patient", signedIn],
+    ["a doctor", doctor],
+  ]) {
+    denied(
+      `${who} can't change a doctor through the directory`,
+      await as(
+        caller,
+        `update public.doctor_directory set consultation_fee = 1 where id = $1`,
+        [doctor.id],
+      ),
+    );
+    denied(
+      `${who} can't delete a doctor through the directory`,
+      await as(caller, `delete from public.doctor_directory where id = $1`, [
+        doctor.id,
+      ]),
+    );
+    denied(
+      `${who} can't delete a lab through the directory`,
+      await as(caller, `delete from public.lab_directory where id = $1`, [
+        lab.id,
+      ]),
+    );
+  }
+
+  await db.exec(`
+    create table public.sql_test_new (id int);
+    create view public.sql_test_new_view as select id from public.sql_test_new;
+  `);
+  const { rows: fresh } = await db.query(`
+    select c.relname from pg_class c, (values ('anon'), ('authenticated')) r (role)
+    where c.relname in ('sql_test_new', 'sql_test_new_view')
+      and has_table_privilege(r.role, c.oid, 'select, insert, update, delete')
+  `);
+  check("a new table or view starts closed", fresh.length === 0);
+  await db.exec(`
+    drop view public.sql_test_new_view;
+    drop table public.sql_test_new;
+  `);
 }
 
 async function testLabStaff({ patient }) {
@@ -16646,6 +16711,121 @@ async function testEmailDelivery({ patient, secondPatient, thirdPatient }) {
   check("one that still bounces stays", await listed("old@example.invalid"));
 }
 
+// Listings anyone may read: no patient is in them.
+const PUBLIC_READS = new Set([
+  "doctor_availability",
+  "doctor_directory",
+  "lab_collection_areas",
+  "lab_directory",
+  "lab_directory_accreditations",
+  "lab_directory_branch_hours",
+  "lab_directory_branches",
+  "lab_package_offers",
+  "lab_test_catalog",
+  "lab_test_offers",
+  "lab_test_types",
+]);
+
+// What an admin reviews on their own session; the rest comes from functions.
+const ADMIN_READS = new Set(["lab_accreditations"]);
+
+// PRV-03. What someone with no link to anyone can read. Runs last, when nearly
+// every table holds other people's rows. A row counts as theirs if it names them.
+async function testStrangersReadNothing() {
+  section("A stranger reads nobody's records (PRV-03)");
+
+  // The two tables the other groups leave empty.
+  const day = (offset) =>
+    new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
+  succeeded(
+    "a doctor is away",
+    await rpc(await createDoctor(), "add_doctor_time_off", {
+      p_starts_on: day(30),
+      p_ends_on: day(31),
+    }),
+  );
+  await db.query(
+    `insert into public.lab_accreditations
+       (lab_id, body, standard, certificate_number, valid_until, status)
+     values ($1, 'other', 'ISO 9001', 'STRANGER-1', current_date + 30, 'approved')`,
+    [(await createLab({ status: "approved" })).id],
+  );
+
+  const { rows: relations } = await db.query(`
+    select c.relname as name, r.role,
+      array_agg(quote_ident(a.attname) order by a.attnum) as columns
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+    cross join (values ('anon'), ('authenticated')) as r (role)
+    where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p')
+      and has_column_privilege(r.role, c.oid, a.attnum, 'select')
+    group by c.relname, r.role
+  `);
+
+  const visibleTo = async (caller) => {
+    const role = caller ? "authenticated" : "anon";
+    const visible = [];
+    for (const { name, columns } of relations.filter((r) => r.role === role)) {
+      const { rows, error } = await as(
+        caller,
+        `select count(*)::int as others from public.${name} as t
+         where position($1 in row(${columns.map((column) => `t.${column}`).join(", ")})::text) = 0`,
+        [caller?.id ?? "nobody"],
+      );
+      if (error) visible.push(`${name} failed: ${error.message}`);
+      else if (rows[0].others > 0) visible.push(name);
+    }
+    return visible.sort();
+  };
+  const sees = async (label, caller, allowed) => {
+    const extra = (await visibleTo(caller)).filter((n) => !allowed.has(n));
+    check(label, extra.length === 0, extra.join(", "));
+  };
+
+  await sees("a guest sees only what's public", null, PUBLIC_READS);
+  await sees("a new patient", await createUser("patient"), PUBLIC_READS);
+  await sees("an approved doctor", await createDoctor(), PUBLIC_READS);
+  await sees(
+    "an approved lab",
+    await createLab({ status: "approved" }),
+    PUBLIC_READS,
+  );
+  await sees(
+    "a doctor's account with no profile",
+    await createUser("doctor"),
+    PUBLIC_READS,
+  );
+  await sees(
+    "a lab account with no lab",
+    await createUser("lab"),
+    PUBLIC_READS,
+  );
+  await sees(
+    "an admin sees their own work, and no clinical record",
+    await createUser("admin"),
+    new Set([...PUBLIC_READS, ...ADMIN_READS]),
+  );
+  await sees(
+    "an admin before two-factor sees no more than anyone",
+    { ...(await createUser("admin")), aal: "aal1" },
+    PUBLIC_READS,
+  );
+
+  // A table with nobody's rows in it would pass whatever its policy says.
+  const readable = relations.filter((r) => r.role === "authenticated");
+  const empty = [];
+  for (const { name } of readable) {
+    const { rows } = await db.query(`select 1 from public.${name} limit 1`);
+    if (rows.length === 0) empty.push(name);
+  }
+  check(
+    `all ${readable.length} readable tables and views had rows to hide`,
+    empty.length === 0,
+    empty.join(", "),
+  );
+}
+
 const globalGuestFunctions = [];
 const globalGuestTables = [];
 
@@ -16718,6 +16898,7 @@ try {
   await testEmailDelivery(await freshPatients());
   await testPhoneNumbers();
   await testConsents();
+  await testStrangersReadNothing();
   await testUpgrade();
   await testReminderUpgrade();
   await testSchemaRules();

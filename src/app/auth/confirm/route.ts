@@ -4,8 +4,14 @@ import type { NextRequest } from "next/server";
 import { dashboards } from "@/config/dashboards";
 import { consumeAuthToken } from "@/features/auth/lib/auth-tokens";
 import { getRoleFromAppMetadata } from "@/lib/auth/roles";
+import { errorText } from "@/lib/error-text";
 import { setFlash } from "@/lib/flash.server";
 import { markEmailWorking } from "@/lib/email-status.server";
+import {
+  isIpRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Landing route for the link in our confirmation email. The token is the
@@ -23,6 +29,12 @@ export async function GET(request: NextRequest) {
     redirect("/login");
   }
 
+  // The link stays unused, so it still works later.
+  if (await isIpRateLimited(rateLimits.emailLinkIp)) {
+    await setFlash("error", RATE_LIMITED_MESSAGE);
+    redirect("/login");
+  }
+
   const userId = await consumeAuthToken(token, "email_confirmation");
   if (!userId) {
     await setFlash(
@@ -37,7 +49,7 @@ export async function GET(request: NextRequest) {
     { email_confirm: true },
   );
   if (error) {
-    console.error("Email confirmation failed:", error.code ?? error.message);
+    console.error("Email confirmation failed:", error.code ?? errorText(error));
     await setFlash(
       "error",
       "We couldn't confirm your email right now. Please try the link again.",

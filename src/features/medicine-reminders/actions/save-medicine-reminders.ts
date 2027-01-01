@@ -5,7 +5,12 @@ import { refresh } from "next/cache";
 import { requireRole } from "@/lib/auth/session";
 import { databaseErrorState } from "@/lib/database-errors";
 import { withFormErrors } from "@/lib/form-action.server";
-import { validationError, type FormState } from "@/lib/form-state";
+import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
 import { medicineRemindersSchema } from "../schemas/medicine-reminders";
@@ -19,12 +24,16 @@ const messages = {
 
 export const saveMedicineReminders = withFormErrors(
   async (_previousState: FormState, formData: FormData) => {
-    await requireRole("patient");
+    const user = await requireRole("patient");
 
     const parsed = medicineRemindersSchema.safeParse(
       Object.fromEntries(formData),
     );
     if (!parsed.success) return validationError(parsed.error);
+
+    if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+    }
 
     const { enabled, morning, afternoon, night, timezone } = parsed.data;
     const supabase = await createClient();

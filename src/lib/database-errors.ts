@@ -1,5 +1,6 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 
+import { errorText } from "@/lib/error-text";
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from "@/lib/errors";
 import { formError, type FormState } from "@/lib/form-state";
 
@@ -25,6 +26,6 @@ export function databaseErrorState(
     return formError(NETWORK_ERROR_MESSAGE, "network_error");
   }
 
-  console.error(`${context} failed:`, error.code, error.message);
+  console.error(`${context} failed:`, error.code, errorText(error));
   return formError(UNEXPECTED_ERROR_MESSAGE, "unexpected_error");
 }

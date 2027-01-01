@@ -9,7 +9,12 @@ import { getSessionUser, requireRole } from "@/lib/auth/session";
 import { databaseErrorState } from "@/lib/database-errors";
 import { setFlash } from "@/lib/flash.server";
 import { withFormErrors } from "@/lib/form-action.server";
-import { validationError, type FormState } from "@/lib/form-state";
+import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
 import { getPendingConsents } from "../data/consents";
@@ -34,6 +39,9 @@ export const acceptConsents = withFormErrors(
   async (_previousState: FormState, formData: FormData) => {
     const user = await getSessionUser();
     if (!user) redirect(dashboards.patient.loginHref);
+    if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+    }
 
     const pending = await getPendingConsents(user.role);
     const parsed = consentFormSchema(pending).safeParse(
@@ -59,7 +67,10 @@ export const acceptConsents = withFormErrors(
 
 export const giveTelemedicineConsent = withFormErrors(
   async (_previousState: FormState, formData: FormData) => {
-    await requireRole("patient");
+    const user = await requireRole("patient");
+    if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+    }
 
     const parsed = consentFormSchema([TELEMEDICINE_CONSENT]).safeParse(
       Object.fromEntries(formData),
@@ -79,7 +90,10 @@ export const giveTelemedicineConsent = withFormErrors(
 
 export const withdrawTelemedicineConsent = withFormErrors<FormState, FormData>(
   async () => {
-    await requireRole("patient");
+    const user = await requireRole("patient");
+    if (await isRateLimited(rateLimits.settingsUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
+    }
 
     const supabase = await createClient();
     const { error } = await supabase.rpc("withdraw_consent", {

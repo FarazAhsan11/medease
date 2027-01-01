@@ -8,6 +8,11 @@ import { getSessionUser } from "@/lib/auth/session";
 import { databaseErrorState } from "@/lib/database-errors";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
 // admin_review_lab_accreditation re-checks the admin, refuses a version the
@@ -21,10 +26,11 @@ export const reviewLabAccreditation = withFormErrors(
 
     const user = await getSessionUser();
     if (user?.role !== "admin") {
-      return formError(
-        accreditationReviewErrorMessages.not_admin,
-        "not_admin",
-      );
+      return formError(accreditationReviewErrorMessages.not_admin, "not_admin");
+    }
+
+    if (await isRateLimited(rateLimits.reviewAdminUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     const { id, decision, updatedAt, note } = parsed.data;

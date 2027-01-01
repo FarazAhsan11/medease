@@ -10,6 +10,11 @@ import { databaseErrorState } from "@/lib/database-errors";
 import { setFlash } from "@/lib/flash.server";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import {
+  isRateLimited,
+  RATE_LIMITED_MESSAGE,
+  rateLimits,
+} from "@/lib/rate-limit.server";
 import { createClient } from "@/lib/supabase/server";
 
 const messages: Record<string, string> = {
@@ -35,6 +40,10 @@ export const reviewLab = withFormErrors(
     const user = await getSessionUser();
     if (user?.role !== "admin") {
       return formError("Only admins can review labs.", "not_admin");
+    }
+
+    if (await isRateLimited(rateLimits.reviewAdminUser, user.id)) {
+      return formError(RATE_LIMITED_MESSAGE, "rate_limited");
     }
 
     const { labId, submittedAt, decision, note } = parsed.data;

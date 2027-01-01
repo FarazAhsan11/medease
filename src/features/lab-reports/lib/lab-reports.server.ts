@@ -10,19 +10,20 @@ import {
   reportFileTypes,
 } from "@/features/lab-reports/lib/lab-reports";
 import { createSignedUpload } from "@/lib/uploads/signed-upload.server";
+import { STORED_FILE_ID } from "@/lib/uploads/stored-path";
 import { verifyUpload } from "@/lib/uploads/verify-upload.server";
 
 // Signed download links last a minute: long enough to open, too short to pass
 // around.
 export const REPORT_LINK_SECONDS = 60;
 
-const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-
 // Exactly <lab id>/<booking id>/<uuid>.pdf, as publish_lab_report checks. Every
 // storage call on a path the browser sent back goes through this first, so a
 // crafted path (another folder, "..") never reaches Storage.
 export function isReportPath(labId: string, bookingId: string, path: string) {
-  return new RegExp(`^${labId}/${bookingId}/${UUID}[.]pdf$`).test(path);
+  return new RegExp(`^${labId}/${bookingId}/${STORED_FILE_ID}[.]pdf$`).test(
+    path,
+  );
 }
 
 // A new path every time (see createSignedUpload).

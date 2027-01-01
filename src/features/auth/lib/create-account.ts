@@ -7,6 +7,7 @@ import { sendConfirmationEmail } from "@/features/auth/lib/auth-emails";
 import { authFormError } from "@/features/auth/lib/auth-error";
 import { requiredConsents } from "@/features/consent/lib/consent-documents";
 import { withVersions } from "@/features/consent/lib/consent-versions";
+import { errorText } from "@/lib/error-text";
 import { getUnexpectedErrorMessage, isNetworkError } from "@/lib/errors";
 import { formError, type FormState } from "@/lib/form-state";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -62,10 +63,7 @@ export async function createAccount({
     step = "email";
     await sendConfirmationEmail({ userId, email, name: fullName }, next);
   } catch (cause) {
-    console.error(
-      `Sign-up failed at the ${step} step:`,
-      cause instanceof Error ? cause.message : cause,
-    );
+    console.error(`Sign-up failed at the ${step} step:`, errorText(cause));
     // Roll back so the address can be used again straight away.
     await admin.auth.admin.deleteUser(userId);
 
