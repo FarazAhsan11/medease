@@ -57,10 +57,13 @@ export const sendContactMessage = withFormErrors(
     sendMailAfterResponse([
       {
         to: ticket.email,
+        // Anyone can type any address here, so a spam report stops these.
+        kind: "update",
         content: contactReceivedEmail(ticket.name, reference),
       },
       {
         to: getSupportEmail(),
+        kind: "internal",
         replyTo: ticket.email,
         content: contactTeamEmail({ ...ticket, reference }),
       },

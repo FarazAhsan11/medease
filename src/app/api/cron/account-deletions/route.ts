@@ -71,7 +71,11 @@ async function deleteAccount(
   if (done.error) throw new Error(`complete: ${done.error.message}`);
 
   if (email) {
-    await sendMail({ to: email, ...accountDeletedEmail() }).catch(() => {});
+    await sendMail({
+      to: email,
+      kind: "account",
+      ...accountDeletedEmail(),
+    }).catch(() => {});
   }
 }
 

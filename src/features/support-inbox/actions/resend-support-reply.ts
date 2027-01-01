@@ -9,7 +9,10 @@ import {
 } from "@/features/support-inbox/data/support-inbox";
 import { supportResendSchema } from "@/features/support-inbox/schemas/support-inbox";
 import { checkSupportAdmin } from "@/features/support-inbox/lib/support-admin.server";
-import { supportErrorMessages } from "@/features/support-inbox/lib/support-inbox";
+import {
+  EMAIL_SUPPRESSED_MESSAGE,
+  supportErrorMessages,
+} from "@/features/support-inbox/lib/support-inbox";
 import { getSupportEmail } from "@/lib/env.server";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
@@ -40,9 +43,11 @@ export const resendSupportReply = withFormErrors(
       return { status: "success", message: "That reply was already sent." };
     }
 
+    let sent: boolean;
     try {
-      await sendMail({
+      sent = await sendMail({
         to: ticket.email,
+        kind: "account",
         replyTo: getSupportEmail() ?? undefined,
         ...supportReplyEmail(ticket.reference, reply.body),
       });
@@ -52,6 +57,7 @@ export const resendSupportReply = withFormErrors(
         "email_failed",
       );
     }
+    if (!sent) return formError(EMAIL_SUPPRESSED_MESSAGE, "email_suppressed");
 
     const { error } = await (
       await createClient()

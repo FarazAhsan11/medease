@@ -24,7 +24,8 @@ export function CheckEmailNotice({
         <h2 className="mt-4 text-base font-semibold">{title}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         <p className="mt-3 text-xs text-muted-foreground">
-          Can&apos;t find it? Check your spam folder.
+          Can&apos;t find it? Check your spam folder, and that the address is
+          spelled correctly.
         </p>
         {children && <div className="mt-4">{children}</div>}
       </div>

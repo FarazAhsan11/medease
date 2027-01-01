@@ -16395,6 +16395,257 @@ async function testAccountDeletion({ patient, secondPatient }) {
   );
 }
 
+// NTF-04: bounces, spam reports and who still gets email.
+async function testEmailDelivery({ patient, secondPatient, thirdPatient }) {
+  section("Email delivery (NTF-04)");
+
+  const service = { role: "service_role" };
+  const event = (
+    kind,
+    email,
+    { id = randomUUID(), at = new Date(), ...rest } = {},
+  ) =>
+    rpc(
+      rest.caller === undefined ? service : rest.caller,
+      "record_email_event",
+      {
+        p_provider: "test",
+        p_event_id: id,
+        p_kind: kind,
+        p_addresses: Array.isArray(email) ? email : [email],
+        p_occurred_at: at,
+      },
+    );
+  const isNew = (result) => result.data?.[0]?.record_email_event;
+  const claim = (email, kind, caller = service) =>
+    rpc(caller, "claim_email_send", { p_email: email, p_kind: kind });
+  const maySend = async (email, kind) =>
+    (await claim(email, kind)).data?.[0]?.claim_email_send;
+  const problem = async (caller) =>
+    (await rpc(caller, "get_my_email_problem")).data?.[0]
+      ?.get_my_email_problem ?? null;
+  const resume = (caller) => rpc(caller, "resume_my_emails");
+  const age = (email, column, interval) =>
+    db.query(
+      `update public.email_suppressions set ${column} = now() - $2::interval
+       where address_hash = private.email_hash($1)`,
+      [email, interval],
+    );
+
+  for (const [who, caller] of [
+    ["a guest", null],
+    ["a patient", patient],
+  ]) {
+    denied(
+      `${who} can't record an event`,
+      await event("bounce", "a@b.pk", { caller }),
+    );
+    denied(
+      `${who} can't ask about an address`,
+      await claim("a@b.pk", "update", caller),
+    );
+    denied(
+      `${who} can't give a try back`,
+      await rpc(caller, "release_email_send", { p_email: "a@b.pk" }),
+    );
+    denied(
+      `${who} can't clear a bounce`,
+      await rpc(caller, "mark_email_working", { p_email: "a@b.pk" }),
+    );
+    for (const table of ["email_suppressions", "email_events"]) {
+      denied(
+        `${who} can't read ${table}`,
+        await as(caller, `select * from public.${table}`),
+      );
+    }
+  }
+  denied(
+    "a guest has no address to ask about",
+    await rpc(null, "get_my_email_problem"),
+  );
+  denied("a guest can't turn emails on", await resume(null));
+  denied(
+    "a patient can't run the purge",
+    await rpc(patient, "purge_email_events", {}, "private"),
+  );
+
+  refused(
+    "an unknown event kind",
+    await event("open", "a@b.pk"),
+    "invalid_event",
+  );
+  refused("an event about nobody", await event("bounce", []), "invalid_event");
+  refused(
+    "an event without an id",
+    await event("bounce", "a@b.pk", { id: "" }),
+    "invalid_event",
+  );
+  refused(
+    "an unknown email kind",
+    await claim("a@b.pk", "promo"),
+    "invalid_email_kind",
+  );
+
+  // A clean address.
+  check(
+    "a clean address gets updates",
+    (await maySend(patient.email, "update")) === true,
+  );
+  check("and has no problem to show", (await problem(patient)) === null);
+  succeeded(
+    "turning on emails that are on does nothing",
+    await resume(patient),
+  );
+
+  // A bounce.
+  const id = randomUUID();
+  check(
+    "a bounce is recorded",
+    isNew(await event("bounce", patient.email.toUpperCase(), { id })) === true,
+  );
+  check(
+    "the same event again isn't new",
+    isNew(await event("bounce", patient.email, { id })) === false,
+  );
+  check("the person sees it", (await problem(patient)) === "bounced");
+  check("someone else doesn't", (await problem(secondPatient)) === null);
+  check(
+    "updates stop, whatever the case",
+    (await maySend(` ${patient.email.toUpperCase()}`, "update")) === false,
+  );
+  check(
+    "an account email still gets one try",
+    (await maySend(patient.email, "account")) === true,
+  );
+  check(
+    "and only one that day",
+    (await maySend(patient.email, "account")) === false,
+  );
+  succeeded(
+    "an email that never left gives its try back",
+    await rpc(service, "release_email_send", { p_email: patient.email }),
+  );
+  check(
+    "so the next one goes",
+    (await maySend(patient.email, "account")) === true,
+  );
+  await age(patient.email, "retried_at", "25 hours");
+  check(
+    "with another the next day",
+    (await maySend(patient.email, "account")) === true,
+  );
+  const { rows: stored } = await db.query(
+    `select * from public.email_suppressions where address_hash = private.email_hash($1)`,
+    [patient.email],
+  );
+  check(
+    "only a hash of the address is stored",
+    stored.length === 1 && !JSON.stringify(stored).includes("@"),
+  );
+
+  // Opening an emailed link clears it.
+  succeeded(
+    "an opened link clears the bounce",
+    await rpc(service, "mark_email_working", { p_email: patient.email }),
+  );
+  check(
+    "updates go out again",
+    (await maySend(patient.email, "update")) === true,
+  );
+  await event("bounce", patient.email, {
+    at: new Date(Date.now() - 60 * MINUTE),
+  });
+  check(
+    "a late event from before then changes nothing",
+    (await problem(patient)) === null,
+  );
+  await event("bounce", patient.email, { at: new Date(Date.now() + DAY) });
+  check("a new bounce counts", (await problem(patient)) === "bounced");
+  succeeded(
+    "an opened link doesn't use up the day's turn",
+    await resume(patient),
+  );
+  await event("bounce", patient.email);
+  refused(
+    "turning emails on again the same day",
+    await resume(patient),
+    "resumed_recently",
+  );
+  await age(patient.email, "resumed_at", "25 hours");
+  succeeded("the next day it works", await resume(patient));
+  check(
+    "and updates go out",
+    (await maySend(patient.email, "update")) === true,
+  );
+
+  // A spam report.
+  await event("complaint", [secondPatient.email, thirdPatient.email]);
+  check("a spam report shows", (await problem(secondPatient)) === "complained");
+  check(
+    "for everyone it names",
+    (await problem(thirdPatient)) === "complained",
+  );
+  check(
+    "updates stop",
+    (await maySend(secondPatient.email, "update")) === false,
+  );
+  check(
+    "a password reset never does",
+    (await maySend(secondPatient.email, "account")) === true &&
+      (await maySend(secondPatient.email, "account")) === true,
+  );
+  await rpc(service, "mark_email_working", { p_email: secondPatient.email });
+  check(
+    "opening a link doesn't undo it",
+    (await problem(secondPatient)) === "complained",
+  );
+  succeeded("the person can", await resume(secondPatient));
+  check(
+    "and gets updates again",
+    (await maySend(secondPatient.email, "update")) === true,
+  );
+
+  // Deleting the account forgets the address.
+  await rpc(thirdPatient, "request_account_deletion");
+  await db.query(
+    `update public.account_deletions
+     set requested_at = now() - interval '15 days', delete_after = now() - interval '1 day'
+     where user_id = $1`,
+    [thirdPatient.id],
+  );
+  succeeded(
+    "the account is purged",
+    await rpc(service, "purge_account", { p_user_id: thirdPatient.id }),
+  );
+  const listed = async (email) =>
+    (
+      await db.query(
+        `select 1 from public.email_suppressions where address_hash = private.email_hash($1)`,
+        [email],
+      )
+    ).rows.length > 0;
+  check("its address is forgotten", !(await listed(thirdPatient.email)));
+
+  // Retention.
+  await event("bounce", "old@example.invalid");
+  await age("old@example.invalid", "bounced_at", "200 days");
+  await age(secondPatient.email, "cleared_at", "91 days");
+  await db.query(
+    `update public.email_events set created_at = now() - interval '91 days'`,
+  );
+  await event("bounce", "new@example.invalid");
+  const { rows: jobs } = await db.query(
+    `select command from cron.job where jobname = 'email-event-purge'`,
+  );
+  await db.query(jobs[0].command);
+  const { rows: left } = await db.query(
+    `select count(*) from public.email_events`,
+  );
+  check("old events go", Number(left[0].count) === 1);
+  check("a cleared address goes", !(await listed(secondPatient.email)));
+  check("one that still bounces stays", await listed("old@example.invalid"));
+}
+
 const globalGuestFunctions = [];
 const globalGuestTables = [];
 
@@ -16464,6 +16715,7 @@ try {
   await testCallWaiting(await freshPatients());
   await testSupportTickets(await freshPatients());
   await testSupportInbox(await freshPatients());
+  await testEmailDelivery(await freshPatients());
   await testPhoneNumbers();
   await testConsents();
   await testUpgrade();

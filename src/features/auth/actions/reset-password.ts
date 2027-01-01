@@ -14,6 +14,7 @@ import { getRoleFromAppMetadata } from "@/lib/auth/roles";
 import { setFlash } from "@/lib/flash.server";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import { markEmailWorking } from "@/lib/email-status.server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -50,6 +51,8 @@ export const resetPassword = withFormErrors(
       await restoreAuthToken(token);
       return authFormError(error);
     }
+
+    await markEmailWorking(data.user.email);
 
     const role = getRoleFromAppMetadata(data.user.app_metadata);
     const supabase = await createClient();

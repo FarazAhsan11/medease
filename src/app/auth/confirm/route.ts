@@ -5,6 +5,7 @@ import { dashboards } from "@/config/dashboards";
 import { consumeAuthToken } from "@/features/auth/lib/auth-tokens";
 import { getRoleFromAppMetadata } from "@/lib/auth/roles";
 import { setFlash } from "@/lib/flash.server";
+import { markEmailWorking } from "@/lib/email-status.server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Landing route for the link in our confirmation email. The token is the
@@ -43,6 +44,8 @@ export async function GET(request: NextRequest) {
     );
     redirect("/login");
   }
+
+  await markEmailWorking(data.user.email);
 
   // There's no session yet (we never saw their password here), so send them
   // to their login page, keeping where they were headed.

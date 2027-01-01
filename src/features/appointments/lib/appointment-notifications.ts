@@ -29,6 +29,7 @@ export function notifyAppointmentBooked(
   sendMailAfterResponse([
     {
       to: recipients.patient,
+      kind: "update",
       content: bookingConfirmationEmail(
         appointment,
         new URL(patientRoutes.appointments, siteUrl).toString(),
@@ -36,6 +37,7 @@ export function notifyAppointmentBooked(
     },
     {
       to: recipients.doctor,
+      kind: "update",
       content: newBookingEmail(
         appointment,
         new URL(doctorRoutes.appointments, siteUrl).toString(),
@@ -55,6 +57,7 @@ export function notifyAppointmentCancelled(
     appointment.cancelledBy === "doctor"
       ? {
           to: recipients.patient,
+          kind: "update",
           content: cancellationEmail(
             appointment,
             "patient",
@@ -63,6 +66,7 @@ export function notifyAppointmentCancelled(
         }
       : {
           to: recipients.doctor,
+          kind: "update",
           content: cancellationEmail(
             appointment,
             "doctor",

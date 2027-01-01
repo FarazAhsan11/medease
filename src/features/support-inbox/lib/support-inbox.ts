@@ -30,6 +30,9 @@ export function parseSupportSearch(
   };
 }
 
+export const EMAIL_SUPPRESSED_MESSAGE =
+  "This address has been bouncing our emails. Check it with the person another way, or try again tomorrow.";
+
 // What the replying admin sees when the database refuses.
 export const supportErrorMessages: Record<string, string> = {
   not_admin: "Only an admin who has passed two-factor can do that.",

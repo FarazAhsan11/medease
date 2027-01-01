@@ -4,6 +4,8 @@ import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { FlashToaster } from "@/components/providers/flash-toaster";
+import { EmailProblemBanner } from "@/features/email-delivery/components/email-problem-banner";
+import { getMyEmailProblem } from "@/features/email-delivery/data/email-problem";
 import { getUnreadMessageCount } from "@/features/messaging/data/messaging";
 import { getNotifications } from "@/features/notifications/data/notifications";
 import { getSessionUser } from "@/lib/auth/session";
@@ -18,12 +20,13 @@ type AppShellProps = {
 export async function AppShell({ children }: AppShellProps) {
   const [user, flash] = await Promise.all([getSessionUser(), getFlash()]);
   const messaging = user?.role === "patient" || user?.role === "doctor";
-  const [notifications, unreadMessages] = user
+  const [notifications, unreadMessages, emailProblem] = user
     ? await Promise.all([
         getNotifications(user.id),
         messaging ? getUnreadMessageCount(user.id) : null,
+        getMyEmailProblem(),
       ])
-    : [null, null];
+    : [null, null, null];
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -34,6 +37,9 @@ export async function AppShell({ children }: AppShellProps) {
           notifications={notifications}
           unreadMessages={unreadMessages}
         />
+        {user && emailProblem && (
+          <EmailProblemBanner problem={emailProblem} email={user.email} />
+        )}
       </div>
       <main className="flex-1">{children}</main>
       <div className="contents print:hidden">

@@ -27,13 +27,17 @@ async function sendReminder(
   const unsubscribe = new URL(unsubscribeRoute, site);
   unsubscribe.searchParams.set("token", reminder.unsubscribe_token);
 
-  await sendMail({
+  const sent = await sendMail({
     to: reminder.patient_email,
+    kind: "update",
     ...medicineReminderEmail(reminder, {
       medicines: new URL(patientRoutes.prescriptions, site).toString(),
       unsubscribe: unsubscribe.toString(),
     }),
   });
+
+  // The address bounced or marked us as spam: nothing to mark, and not a failure.
+  if (!sent) return false;
 
   const { error } = await admin.rpc("mark_medicine_reminder_emailed", {
     p_patient_id: reminder.patient_id,
@@ -44,6 +48,7 @@ async function sendReminder(
     console.error("Marking a medicine reminder as sent failed:", error.code);
     throw error;
   }
+  return true;
 }
 
 // Called every 15 minutes by the Supabase cron job `medicine-reminders`. Everything
@@ -67,12 +72,14 @@ export async function GET(request: Request) {
   const results = await Promise.allSettled(
     reminders.map((reminder) => sendReminder(admin, reminder, site)),
   );
-  const emailed = results.filter(
-    (result) => result.status === "fulfilled",
+  const failed = results.filter((r) => r.status === "rejected").length;
+  const suppressed = results.filter(
+    (r) => r.status === "fulfilled" && !r.value,
   ).length;
+  const emailed = reminders.length - failed - suppressed;
 
   return NextResponse.json(
-    { claimed: reminders.length, emailed },
-    { status: emailed < reminders.length ? 502 : 200 },
+    { claimed: reminders.length, emailed, suppressed },
+    { status: failed > 0 ? 502 : 200 },
   );
 }

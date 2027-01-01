@@ -5,7 +5,10 @@ import { refresh } from "next/cache";
 import { supportReplyEmail } from "@/features/support-inbox/emails/support-reply-email";
 import { supportReplySchema } from "@/features/support-inbox/schemas/support-inbox";
 import { checkSupportAdmin } from "@/features/support-inbox/lib/support-admin.server";
-import { supportErrorMessages } from "@/features/support-inbox/lib/support-inbox";
+import {
+  EMAIL_SUPPRESSED_MESSAGE,
+  supportErrorMessages,
+} from "@/features/support-inbox/lib/support-inbox";
 import { databaseErrorState } from "@/lib/database-errors";
 import { getSupportEmail } from "@/lib/env.server";
 import { withFormErrors } from "@/lib/form-action.server";
@@ -37,9 +40,11 @@ export const replyToSupportTicket = withFormErrors(
     }
 
     const saved = data[0];
+    let sent: boolean;
     try {
-      await sendMail({
+      sent = await sendMail({
         to: saved.email,
+        kind: "account",
         replyTo: getSupportEmail() ?? undefined,
         ...supportReplyEmail(saved.reference, parsed.data.body),
       });
@@ -53,6 +58,15 @@ export const replyToSupportTicket = withFormErrors(
         code: "email_failed",
         message:
           "Reply saved, but the email didn't go out. Use “Send again” on it.",
+      };
+    }
+
+    if (!sent) {
+      refresh();
+      return {
+        status: "success",
+        code: "email_suppressed",
+        message: `Reply saved, but not emailed. ${EMAIL_SUPPRESSED_MESSAGE}`,
       };
     }
 

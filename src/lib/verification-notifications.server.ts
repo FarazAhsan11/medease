@@ -40,6 +40,7 @@ export function notifyReviewed(
   sendMailAfterResponse([
     {
       to: email,
+      kind: "update",
       content:
         decision === "approved"
           ? approvedEmail(url(homePath))
@@ -56,6 +57,7 @@ export function notifyVerificationUpdate(
   sendMailAfterResponse([
     {
       to: email,
+      kind: "update",
       content: verificationUpdateEmail(
         new URL(verificationPath, getSiteUrl()).toString(),
       ),

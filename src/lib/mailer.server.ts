@@ -5,9 +5,18 @@ import { createTransport } from "nodemailer";
 
 import { getEmailEnv } from "@/lib/env.server";
 import type { EmailContent } from "@/lib/render-email";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+// What happens when the address bounced or marked us as spam (NTF-04,
+// docs/email-delivery.md). "account": the person is waiting for it to get into
+// or manage their account, so spam reports don't stop it and a bounced address
+// still gets one a day. "update": everything else, which stops. "internal": our
+// own support inbox, which is never checked.
+type EmailKind = "account" | "update" | "internal";
 
 type Message = {
   to: string;
+  kind: EmailKind;
   subject: string;
   html: string;
   text: string;
@@ -36,7 +45,40 @@ function getTransporter() {
   return transporter;
 }
 
-export async function sendMail({ to, subject, html, text, replyTo }: Message) {
+// False when the address is on our do-not-send list. If that check fails the
+// email goes out: one more bounce does less harm than a lost password reset.
+async function maySend(to: string, kind: EmailKind) {
+  if (kind === "internal") return true;
+
+  const { data, error } = await createAdminClient().rpc("claim_email_send", {
+    p_email: to,
+    p_kind: kind,
+  });
+  if (error) console.error("Email suppression check failed:", error.code);
+  return data !== false;
+}
+
+// A bounced address gets one account email a day; one that never left doesn't
+// count.
+async function releaseSend(to: string) {
+  const { error } = await createAdminClient().rpc("release_email_send", {
+    p_email: to,
+  });
+  if (error) console.error("Releasing an email try failed:", error.code);
+}
+
+// Answers false, and sends nothing, when the address is suppressed. Throws when
+// the send itself fails.
+export async function sendMail({
+  to,
+  kind,
+  subject,
+  html,
+  text,
+  replyTo,
+}: Message): Promise<boolean> {
+  if (!(await maySend(to, kind))) return false;
+
   try {
     await getTransporter().sendMail({
       from: getEmailEnv().EMAIL_FROM,
@@ -46,14 +88,17 @@ export async function sendMail({ to, subject, html, text, replyTo }: Message) {
       html,
       text,
     });
+    return true;
   } catch (error) {
     logSendFailure(subject, error);
+    if (kind === "account") await releaseSend(to);
     throw error;
   }
 }
 
 type Mail = {
   to: string | null;
+  kind: EmailKind;
   content: EmailContent;
   // Where a reply goes, when not the sender address.
   replyTo?: string;
@@ -65,7 +110,12 @@ type Mail = {
 async function deliver(mail: Mail) {
   if (!mail.to) return;
   if (mail.wanted && !(await mail.wanted())) return;
-  await sendMail({ to: mail.to, replyTo: mail.replyTo, ...mail.content });
+  await sendMail({
+    to: mail.to,
+    kind: mail.kind,
+    replyTo: mail.replyTo,
+    ...mail.content,
+  });
 }
 
 // Sends after the response, so a slow SMTP server never delays the action

@@ -14,6 +14,7 @@ import { getLabInviteDetails } from "@/features/lab-staff/data/lab-staff";
 import { setFlash } from "@/lib/flash.server";
 import { withFormErrors } from "@/lib/form-action.server";
 import { formError, validationError, type FormState } from "@/lib/form-state";
+import { markEmailWorking } from "@/lib/email-status.server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -57,6 +58,8 @@ export const acceptLabInvite = withFormErrors(
       await restoreAuthToken(token);
       return authFormError(error);
     }
+
+    await markEmailWorking(data.user.email);
 
     const { error: acceptError } = await admin.rpc("accept_lab_invite", {
       p_user_id: userId,

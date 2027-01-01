@@ -158,6 +158,13 @@ export const rateLimits = {
     limit: 120,
     windowSeconds: ONE_HOUR,
   },
+  // Turning emails back on after a bounce or spam report (NTF-04). The database
+  // also allows it only once a day.
+  emailResumeUser: {
+    name: "email-resume-user",
+    limit: 10,
+    windowSeconds: ONE_HOUR,
+  },
   // Accepting the AI assistant notice: once per version, so a few is plenty.
   aiNoticeUser: { name: "ai-notice-user", limit: 10, windowSeconds: ONE_HOUR },
   // AI-03. Each message to the AI assistant costs a model call: a few

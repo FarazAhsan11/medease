@@ -72,6 +72,7 @@ export const requestAccountDeletion = withFormErrors(
     sendMailAfterResponse([
       {
         to: user.email,
+        kind: "account",
         content: deletionScheduledEmail(
           deleteOn,
           new URL(patientRoutes.settings, getSiteUrl()).toString(),

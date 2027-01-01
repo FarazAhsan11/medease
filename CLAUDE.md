@@ -81,5 +81,6 @@ Requirements, plan and progress: `docs/srs.md`. When work builds or fixes a requ
 - Patient data is sensitive: never log it, put it in URLs, or store it client-side. Enforce auth on the server.
 - Phone numbers are stored in E.164 (`+923001234567`), checked by the database. Phone fields use `PhoneInput` (country picker); parse with `phoneSchema` / `optionalPhoneSchema` and show numbers with `formatPhone` (`src/lib/phone.ts`, server only). Design: `docs/phone-numbers.md`.
 - Emails go to the account's current address, read by the database function as it answers (`private.account_email`, FIX-11). Addresses copied onto records, such as `appointments.patient_email`, are history: never send to them.
+- Every email has a `kind`: `account` when the person needs it to get into or manage their account, `update` for the rest. `sendMail` checks the do-not-send list and answers false when it sent nothing (NTF-04). Design: `docs/email-delivery.md`.
 - Emails, calendar files and flash messages never carry the doctor's name or specialty, a visit or cancellation reason, a diagnosis or medicines; subjects and inbox previews name no one. Link to the app, where details sit behind sign-in.
 - Commit messages: short, imperative, no co-author or tool attribution lines.

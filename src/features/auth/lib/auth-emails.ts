@@ -27,24 +27,25 @@ export type AuthEmailStatus = "sent" | "cooldown" | "rate_limited";
 
 // Issues a token and emails the link after the response, because SMTP can take
 // seconds and the person would be left waiting on the form. If sending fails
-// (sendMail logs it) the token is removed, so the user isn't stuck behind the
+// (sendMail logs it) or the address is suppressed (NTF-04), the token is
+// removed, so the user isn't stuck behind the
 // cooldown and "Resend" works straight away.
 async function sendTokenEmail(
   { userId, email }: Recipient,
   purpose: TokenPurpose,
   buildLink: (token: string, siteUrl: string) => string,
   buildEmail: (url: string) => EmailContent,
+  kind: "account" | "update" = "account",
 ): Promise<AuthEmailStatus> {
   const issued = await issueAuthToken(userId, purpose);
   if (issued.status !== "issued") return issued.status;
 
   const content = buildEmail(buildLink(issued.token, getSiteUrl()));
   after(async () => {
-    try {
-      await sendMail({ to: email, ...content });
-    } catch {
-      await deleteAuthToken(issued.id);
-    }
+    const sent = await sendMail({ to: email, kind, ...content }).catch(
+      () => false,
+    );
+    if (!sent) await deleteAuthToken(issued.id);
   });
 
   return "sent";
@@ -95,5 +96,8 @@ export function sendLabInviteEmail(
       return url.toString();
     },
     (url) => labInviteEmail(recipient.name, labName, roleLabel, url),
+    // They didn't ask for it, so a spam report stops it. The lab's staff list
+    // then shows the invitation as expired, with Send again.
+    "update",
   );
 }

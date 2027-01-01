@@ -29,6 +29,7 @@ export function notifyPrescriptionIssued(
   sendMailAfterResponse([
     {
       to: patientEmail,
+      kind: "update",
       content: prescriptionIssuedEmail(
         prescription,
         replaced,
@@ -46,6 +47,7 @@ export function notifyPrescriptionCancelled(
   sendMailAfterResponse([
     {
       to: patientEmail,
+      kind: "update",
       content: prescriptionCancelledEmail(
         prescription,
         prescriptionUrl(prescription),

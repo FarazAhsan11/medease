@@ -23,10 +23,14 @@ async function sendReminder(
   reminder: DueReminder,
   url: string,
 ) {
-  await sendMail({
+  const sent = await sendMail({
     to: reminder.patient_email,
+    kind: "update",
     ...appointmentReminderEmail(reminder, url),
   });
+
+  // The address bounced or marked us as spam: nothing to mark, and not a failure.
+  if (!sent) return false;
 
   const { error } = await admin.rpc("mark_appointment_reminder_emailed", {
     p_appointment_id: reminder.appointment_id,
@@ -36,6 +40,7 @@ async function sendReminder(
     console.error("Marking a reminder as sent failed:", error.code);
     throw error;
   }
+  return true;
 }
 
 // Called every 15 minutes by the Supabase cron job `appointment-reminders`.
@@ -60,12 +65,14 @@ export async function GET(request: Request) {
   const results = await Promise.allSettled(
     reminders.map((reminder) => sendReminder(admin, reminder, url)),
   );
-  const emailed = results.filter(
-    (result) => result.status === "fulfilled",
+  const failed = results.filter((r) => r.status === "rejected").length;
+  const suppressed = results.filter(
+    (r) => r.status === "fulfilled" && !r.value,
   ).length;
+  const emailed = reminders.length - failed - suppressed;
 
   return NextResponse.json(
-    { claimed: reminders.length, emailed },
-    { status: emailed < reminders.length ? 502 : 200 },
+    { claimed: reminders.length, emailed, suppressed },
+    { status: failed > 0 ? 502 : 200 },
   );
 }
