@@ -111,6 +111,12 @@ export const privacyPolicy: LegalDocument = {
               "United States",
             ],
             [
+              "Sentry",
+              "Telling us when something in the app breaks",
+              "What failed and where in our code, and the browser version. Names, contact details, health information and IP addresses are left out",
+              "Frankfurt, Germany",
+            ],
+            [
               "Google Maps",
               "Showing a home collection address on the collector's phone, only when they open it",
               "The collection address (street, area and city), nothing about the tests",

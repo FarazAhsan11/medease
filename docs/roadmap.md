@@ -46,7 +46,7 @@ Requirement status is in [srs.md](./srs.md).
 - AUTH-07 is built (2026-12-31): sign-in, sign-up, resend, reset requests and the contact form go through Vercel BotID (`docs/bot-protection.md`). Tested on a local production build, then on a Vercel preview with the real check: a browser gets through, the same request unsigned is refused. The Privacy Policy is at 1.8, so everyone accepts it again.
 - CALL-03 call relay is built (2026-12-31, `docs/call-relay.md`): calls on networks that block direct connections go through Cloudflare TURN, with credentials that end with the call window. Tested on a production build with a stand-in relay. The Privacy Policy is at 1.9 and the Telemedicine Consent at 1.1, so everyone accepts them again. **You need to**: create the TURN key in Cloudflare and set `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` on Vercel before the next push to main, because production builds fail without them; then test one call with a phone on mobile data.
 - NTF-04 is Partial (2027-01-01, `docs/email-delivery.md`): every email now checks a do-not-send list first, and signed-in people see a banner when their address bounces. The migration is live, and it was tested in a browser with a fake mail server. Gmail stays for now and reports no bounces, so the list stays empty until we have a domain and a provider (Amazon SES recommended), then its webhook and the Privacy Policy update.
-- Then the rest of Phase 0: OBS-01.
+- OBS-01 is Partial (2027-01-01, `docs/error-tracking.md`): server and browser errors go to Sentry with health data removed first. Tested on a production build in a browser with a stand-in Sentry. **You need to** create the account and add its keys on Vercel; then check that a test error sends an email and that reports show our file names.
 
 **Waiting on you or others**: REL-01 and REL-02 (paid Supabase, staging). PAY-07: a merchant account with a payment provider, then its adapter and the legal updates on the launch checklist in `docs/payments.md`. CMPL-03: counsel reviews the five legal documents, which finishes SUP-01. Points to raise:
 
@@ -154,7 +154,7 @@ select cron.schedule(
 ### Know before relying on it
 
 - `cron.job_run_details` only shows that the SQL ran, so it can say `succeeded` when the route failed. The HTTP result is in `net._http_response`, kept for 6 hours.
-- Nothing alerts anyone yet if runs stop or fail. That's REL-04 and OBS-03.
+- A run that fails logs an error, which error tracking reports once its keys are set (OBS-01). Nothing alerts anyone yet if runs stop. That's REL-04 and OBS-03.
 - An email that goes out but can't be marked as sent is sent again, so a patient may rarely get a duplicate. That's the chosen side: a duplicate is better than a missed reminder.
 - While a request waits to go out, `pg_net` holds the secret in `net.http_request_queue`, where any role that can log in to the database can read it.
 - A new Supabase project needs both extensions enabled before this migration, or the migration fails. Each project also needs its own Vault secrets; staging should point at staging or have none.

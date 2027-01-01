@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import { withBotId } from "botid/next/config";
 import type { NextConfig } from "next";
 
@@ -11,6 +12,19 @@ if (
 ) {
   throw new Error(
     "Set TURN_KEY_ID and TURN_KEY_API_TOKEN for production (docs/call-relay.md).",
+  );
+}
+
+// OBS-01: error reports can only name our files and lines with the source maps,
+// which are uploaded during the build and then deleted from it.
+const uploadsSourceMaps = Boolean(
+  process.env.SENTRY_AUTH_TOKEN &&
+  process.env.SENTRY_ORG &&
+  process.env.SENTRY_PROJECT,
+);
+if (process.env.NEXT_PUBLIC_SENTRY_DSN && !uploadsSourceMaps) {
+  console.warn(
+    "Error reports will show minified code: set SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT (docs/error-tracking.md).",
   );
 }
 
@@ -87,4 +101,22 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withBotId(nextConfig);
+export default withSentryConfig(withBotId(nextConfig), {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !uploadsSourceMaps,
+  telemetry: false,
+  // Only needed for tracing.
+  suppressOnRouterTransitionStartWarning: true,
+  sourcemaps: uploadsSourceMaps ? { delete: true } : { disable: true },
+  // A failed upload makes reports harder to read; it mustn't stop a deploy.
+  errorHandler: (error) => console.warn("Source map upload:", error.message),
+  // Errors only, so nothing that serves tracing is added to the build.
+  buildTimeInstrumentation: false,
+  routeManifestInjection: false,
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+    excludeTracing: true,
+  },
+});

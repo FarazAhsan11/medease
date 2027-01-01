@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { Container } from "@/components/layout/container";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { reportClientError } from "@/lib/error-tracking/report-client-error";
 
 type ErrorPageProps = {
   error: Error & { digest?: string };
@@ -18,6 +19,8 @@ type ErrorPageProps = {
 export default function ErrorPage({ error, retry }: ErrorPageProps) {
   useEffect(() => {
     console.error(error);
+    // An error with a digest came from the server, which already reported it.
+    if (!error.digest) void reportClientError(error);
   }, [error]);
 
   return (

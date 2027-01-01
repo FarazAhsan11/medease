@@ -34,6 +34,8 @@ jobs:
       # Applies every migration to a fresh Postgres, then tests each rule.
       - name: Migrations and database rules
         run: npm run test:sql
+      - name: Error reports carry no patient data
+        run: npm run test:errors
       # Placeholders, never real keys: the build makes no database calls.
       - name: Build
         run: npm run build

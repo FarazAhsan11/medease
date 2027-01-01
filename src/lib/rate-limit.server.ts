@@ -165,6 +165,13 @@ export const rateLimits = {
     limit: 10,
     windowSeconds: ONE_HOUR,
   },
+  // Browser error reports (OBS-01). Many people can share one mobile network
+  // address.
+  errorReportIp: {
+    name: "error-report-ip",
+    limit: 120,
+    windowSeconds: ONE_HOUR,
+  },
   // Accepting the AI assistant notice: once per version, so a few is plenty.
   aiNoticeUser: { name: "ai-notice-user", limit: 10, windowSeconds: ONE_HOUR },
   // AI-03. Each message to the AI assistant costs a model call: a few

@@ -29,7 +29,7 @@ Every production deploy fails until this is done. The version already online sta
 ## Before launch
 
 - [ ] Email (NTF-04): Gmail stays for now. Before launch, get a domain you own and an email provider; Amazon SES is recommended. You'll add the DNS records it gives you. Steps: [email-delivery.md](./email-delivery.md).
-- [ ] Error tracking (OBS-01): choose a service and create the account.
+- [ ] Error tracking (OBS-01): create a free Sentry account with data stored in the European Union (it can't be changed later), add four variables on Vercel and send one test error. Steps: [error-tracking.md](./error-tracking.md).
 - [ ] Database (REL-01, REL-02): move Supabase to a paid plan with point-in-time recovery, and create a second project for staging.
 - [ ] Legal review (CMPL-03): have a lawyer review the five documents at `/legal`. They'll need the company's registered name and country. Points to raise are in [roadmap.md](./roadmap.md).
 - [ ] Malware scanning (SEC-06): choose a scanner for uploaded files. Record sharing (REC-03, PRO-08) waits for this.

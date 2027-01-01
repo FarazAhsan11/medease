@@ -1,5 +1,10 @@
 import { initBotId } from "botid/client/core";
 
+import { watchClientErrors } from "@/lib/error-tracking/report-client-error";
+
+// First, so it also sees errors from the rest of this file (OBS-01).
+watchClientErrors();
+
 // Pages with a form that bots find worth filling in. Each action needs the
 // same check on the server (`botCheckError`). A Server Action posts to the page
 // it's used on, so these are page paths, and they must cover every page that

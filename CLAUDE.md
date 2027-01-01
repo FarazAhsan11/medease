@@ -12,6 +12,7 @@ Requirements, plan and progress: `docs/srs.md`. When work builds or fixes a requ
 - `npm run dev` / `npm run build`
 - `npm run lint` and `npm run typecheck` must pass before committing
 - `npm run test:sql` applies every migration to a throwaway in-memory Postgres and tests each database rule; no Docker, network or Supabase project needed. Add tests here for every new function: it fails on any `raise exception` without a test
+- `npm run test:errors` checks that error reports carry no patient data
 - `npm run test:db` tests what needs real Supabase services (Auth, two-factor, Storage) on the project in `.env.local`, with temporary accounts
 - The Supabase and Vercel CLIs are logged in and linked: apply and check migrations yourself (`npx supabase db query --remote=qugkunfzyolslpcftiqe --yes --file <migration>`, then a read-only query to confirm), and use `npx vercel ls` / `npx vercel logs` for deployments. If access fails or a step needs the user (a login, a dashboard setting, a secret), say exactly what to run or click, and ask.
 
@@ -82,5 +83,6 @@ Requirements, plan and progress: `docs/srs.md`. When work builds or fixes a requ
 - Phone numbers are stored in E.164 (`+923001234567`), checked by the database. Phone fields use `PhoneInput` (country picker); parse with `phoneSchema` / `optionalPhoneSchema` and show numbers with `formatPhone` (`src/lib/phone.ts`, server only). Design: `docs/phone-numbers.md`.
 - Emails go to the account's current address, read by the database function as it answers (`private.account_email`, FIX-11). Addresses copied onto records, such as `appointments.patient_email`, are history: never send to them.
 - Every email has a `kind`: `account` when the person needs it to get into or manage their account, `update` for the rest. `sendMail` checks the do-not-send list and answers false when it sent nothing (NTF-04). Design: `docs/email-delivery.md`.
+- Error tracking (OBS-01): every server `console.error` and uncaught error goes to Sentry through `scrubEvent` (`src/lib/error-tracking/`), which sends only listed fields. Write fixed words and an error code in messages, never someone's data; use `console.warn` for what needs no alert. Design: `docs/error-tracking.md`.
 - Emails, calendar files and flash messages never carry the doctor's name or specialty, a visit or cancellation reason, a diagnosis or medicines; subjects and inbox previews name no one. Link to the app, where details sit behind sign-in.
 - Commit messages: short, imperative, no co-author or tool attribution lines.
